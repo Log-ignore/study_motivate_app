@@ -204,6 +204,7 @@ function openRecordEdit(id){
   if(!a||!b||!note){toast('開始・終了時刻と学習内容を入力してください。');return false}
   let am=timeToMinutes(a),bm=timeToMinutes(b);if(bm<=am){toast('終了時刻は開始時刻より後にしてください。同日内の記録のみ修正できます。');return false}
   let base=new Date(r.date+'T00:00:00+09:00').getTime(),na=base+am*60000,nb=base+bm*60000,seen=new Set();
+  const jr=jukuRange(r.date);if(jr){let ja=base+timeToMinutes(jr.start)*60000,jb=base+timeToMinutes(jr.end)*60000;if(na<jb&&ja<nb){toast('塾の登録時間と重複しています。');return false}}
   for(let other of data.records){let oid=other.sessionId||other.id;if(oid===sid||other.date!==r.date||seen.has(oid))continue;seen.add(oid);let ranges=Array.isArray(other.timeRanges)&&other.timeRanges.length?other.timeRanges:[{startAt:other.startAt,endAt:other.endAt}];for(let q of ranges){let oa=new Date(q.startAt||q.start_at).getTime(),ob=new Date(q.endAt||q.end_at).getTime();if(Number.isFinite(oa)&&Number.isFinite(ob)&&na<ob&&oa<nb){toast('他の学習記録と時間が重複しています。');return false}}}
   let dur=(nb-na)/1000,subCount=Math.max(1,rows.length),isoA=new Date(na).toISOString(),isoB=new Date(nb).toISOString(),range=[{startAt:isoA,endAt:isoB}],stamp=new Date().toISOString();
   for(let x of rows){x.startAt=isoA;x.endAt=isoB;x.timeRanges=range;x.seconds=dur/subCount;x.minutes=dur/60/subCount;x.note=note;x.corrected=true;x.correctedAt=stamp;x.correctionNote=note}
