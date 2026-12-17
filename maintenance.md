@@ -133,7 +133,7 @@
 ### 修正
 - `supabase/social_notices_analytics_images_migration.sql` のStorage INSERTポリシーで、ファイル名のドットを `[.]` で判定するよう変更。SQL文字列のバックスラッシュ解釈に依存せず、UUIDファイル名と許可拡張子（jpg/png/webp/gif）を検証する。
 - `finishLogin()` 内の `trackSiteVisit()` を削除。直後の `showPage('account')` が同じ計測を行うため、ログイン1回で訪問回数が二重加算される状態を解消。
-- `APP_VERSION`、`app-status.json`、`version.md` を1.3.1へ統一。
+- `APP_VERSION`、`app-status.json`、`version.md`、Service Workerのキャッシュ名を1.3.1へ統一し、旧キャッシュを更新時に整理する。
 
 ### 既存機能の確認
 - グループ画像：private Storage、5MB上限、JPEG/PNG/WebP/GIF限定、グループメンバー読取、短期署名URL、送信失敗時の画像削除を確認。
