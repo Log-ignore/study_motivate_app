@@ -84,7 +84,7 @@ const actor=await verifyUser(req),testId=String(b.test_id||""),enabled=b.enabled
 if(!testId||testId.length>80)return bad("テストIDが不正です。");
 if(!enabled){const {error}=await db.from("test_push_reminders").delete().eq("user_id",actor.id).eq("test_id",testId);if(error)throw error;return out({ok:true,enabled:false})}
 const testName=String(b.test_name||"").trim(),testDate=String(b.test_date||"");
-const validDate=/^\d{4}-\d{2}-\d{2}$/.test(testDate)&&!Number.isNaN(Date.parse(testDate+"T00:00:00Z"));
+const parsedDate=new Date(testDate+"T00:00:00Z"),validDate=/^\d{4}-\d{2}-\d{2}$/.test(testDate)&&!Number.isNaN(parsedDate.getTime())&&parsedDate.toISOString().slice(0,10)===testDate;
 const todayJst=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Tokyo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 if(!testName||testName.length>100||!validDate||testDate<todayJst)return bad("テスト名または実施日を確認してください。");
 const {error}=await db.from("test_push_reminders").upsert({user_id:actor.id,test_id:testId,test_name:testName,test_date:testDate,updated_at:new Date().toISOString()},{onConflict:"user_id,test_id"});
