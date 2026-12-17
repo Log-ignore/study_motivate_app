@@ -2,6 +2,8 @@
 -- Supabase SQL Editorで一度実行してください。再実行可能です。
 begin;
 
+alter table public.app_notices add column if not exists source_key text;
+
 create table if not exists public.group_action_requests (
   id uuid primary key default gen_random_uuid(),
   group_id uuid not null references public.study_groups(id) on delete cascade,
