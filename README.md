@@ -51,7 +51,7 @@ GitHub Pagesではリポジトリ直下の index.html から起動します。�
 - 学習データは原則として、そのHTMLを開いたブラウザのlocalStorageに保存されます。ログイン後はクラウドバックアップを手動実行できます。
 - ブラウザのデータ消去、プライベートブラウズ、端末故障などでデータが失われる可能性があります。定期的にJSONバックアップを取得してください。
 - クラウドバックアップは手動保存・手動復元です。自動で端末間同期は行いません。
-- オンライン機能はSupabaseを使用します。アカウント、フレンド申請、ブロック、学習時間共有、ランキング、グループ、リアクション、クラウドバックアップに対応します。
+- オンライン機能はSupabaseを使用します。ユーザー名＋パスワード認証、フレンド申請、ブロック、学習時間共有、ランキング、グループ、リアクション、クラウドバックアップに対応します。
 
 ## 開発状況
 
@@ -65,7 +65,10 @@ GitHub Pagesではリポジトリ直下の index.html から起動します。�
 - index.html：GitHub Pagesのトップページ兼アプリ本体
 - README.md：利用者向け説明
 - version.md：バージョン情報・変更履歴
-- supabase_setup.sql：Supabaseのテーブル・RLS・関数設定
+- supabase_setup.sql：Supabaseの基本テーブル・RLS・関数設定
+- username_auth_migration.sql：ユーザー名認証用DBへの移行
+- supabase/functions/username-auth/index.ts：登録・ログイン・セッション管理
+- supabase/config.toml：Edge Function設定
 
 保守・実装上の内部情報は公開リポジトリに含めず、開発用リポジトリの maintenance.md で管理します。
 
@@ -79,23 +82,33 @@ GitHub Pagesではリポジトリ直下の index.html から起動します。�
 
 ## Supabaseの初期設定（オンライン機能）
 
-1. Supabaseプロジェクトの **SQL Editor** を開きます。
-2. リポジトリの `supabase_setup.sql` 全文を貼り付けて実行します。
-3. **Authentication → Providers → Email** でEmail認証を有効にします。
-4. **Authentication → URL Configuration** の Site URL と Redirect URLs に、実際に公開しているGitHub PagesのURLを登録します。
-5. GitHub Pagesからアプリを開き、「フレンド」ページでメールアドレス・パスワード・ユーザーIDを使って登録します。
+現在の認証方式はメールアドレス不要の「ユーザー名＋パスワード」です。Supabase Authの標準メールログインではなく、Edge Functionが認証し、Supabase JWT Signing Keysで署名したJWTを発行します。
 
-アプリにはProject URLとPublishable keyを設定済みです。Secret keyやservice_role keyは使用しません。SQLのRLSポリシーにより、学習データ・プロフィール・フレンド情報をユーザー単位で制限します。
+### 既存プロジェクトの移行
 
-### オンライン機能と共有範囲
-- フレンド検索はユーザーIDの完全一致のみ。メールアドレスは検索・公開しません。
-- 学習状況共有は初期状態でオフ。オンにした場合も日別・教科別の学習時間のみを共有し、メモや教材情報は共有しません。
-- フレンド解除・ブロックに対応。
-- 招待コード制のグループ、7日・30日・累計のフレンドランキング、グループ内ランキング、リアクションに対応。
-- ブロック解除、フレンド情報の手動更新に対応。
-- 学習データ全体のクラウドバックアップは手動保存・手動復元。復元時はローカルデータを置き換えます。
-- グループ内チャットや個別メッセージ機能は実装していません。
+1. SupabaseのSQL Editorで `username_auth_migration.sql` を一度だけ実行します。既存プロフィールのUUIDとフレンド・グループ・共有統計の関連付けを維持します。
+2. Supabase Dashboardの **Authentication → JWT Signing Keys** でES256署名鍵を作成し、公開鍵をプロジェクトに登録します。秘密鍵は外部に公開しないでください。
+3. `supabase/functions/username-auth/index.ts` をEdge Function `username-auth` としてデプロイします。
+4. Edge Function Secretsに以下を登録します。
+   - `SUPABASE_URL`
+   - `SUPABASE_PUBLISHABLE_KEY`
+   - `SUPABASE_SECRET_KEY`
+   - `JWT_KEY_ID`（Supabaseに登録した署名鍵のkid）
+   - `JWT_PRIVATE_JWK`（秘密鍵を含むJWK。GitHubには絶対に置かない）
+5. `supabase/config.toml` の設定を反映します。ログイン前の登録要求を受けるため、認証Edge Function自体のJWT事前検証は無効にし、関数内でPublishable keyの照合と入力検証を行います。
+6. GitHub Pagesを再読み込みし、「フレンド」ページでユーザー名とパスワードを使って登録・ログインします。
 
+### 新規プロジェクトの構築
+
+1. `supabase_setup.sql` を実行します。
+2. 続けて `username_auth_migration.sql` を実行します。
+3. 上記のJWT署名鍵・Edge Function設定を行います。
+
+アプリに設定済みのProject URLとPublishable keyは公開用です。Secret keyとJWT秘密鍵はGitHubへ登録しないでください。
+
+### 旧メール認証アカウント
+
+移行SQLは既存UUIDとプロフィールを保持しますが、旧パスワードのハッシュは移行できません。アプリの「旧メール認証アカウントの移行」から旧メールアドレス・旧パスワードで本人確認し、新しいパスワードを設定してください。これは移行時の一度だけ必要で、以後のログインにメールアドレスは使いません。
 
 ## セキュリティ
 
@@ -104,6 +117,9 @@ GitHub Pagesではリポジトリ直下の index.html から起動します。�
 - Supabaseの公開用Publishable keyのみをブラウザで使用します。Secret key・service_role key・VAPID秘密鍵などをHTMLやGitHubに含めないでください。
 - データベース側ではRLSを有効化し、ユーザー単位のアクセス制御を行います。
 - CSPのインラインスクリプト許可は、単一HTML構成を維持するための互換設定です。CSPだけでXSSを完全に防げるわけではありません。入力値のエスケープ、SQL権限、RLS、SupabaseのAuth設定を併せて維持してください。
-- 公開前にSupabaseのSecurity Advisorを確認し、複数アカウントで他人の非公開データへアクセスできないことを検証してください。
+- パスワードはPBKDF2-SHA256でハッシュ化し、平文保存しません。アクセストークンは15分、更新セッションは30日です。
+- 認証用テーブルはRLSを有効化し、anon/authenticatedから直接アクセスできないようにします。Edge FunctionのみがSecret keyで操作します。
+- メールアドレスを使わないため、パスワードを忘れた場合のセルフサービス復旧はありません。
+- 公開前にSupabaseのSecurity Advisorと複数アカウントでのアクセス制御を検証してください。
 
 バージョン履歴は [version.md](version.md) を参照してください。
