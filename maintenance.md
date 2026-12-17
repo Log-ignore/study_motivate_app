@@ -145,7 +145,7 @@
 
 ### 適用・実機確認が必要な事項
 - 1.3.0のSQLをすでに実行していても、Storageポリシーを更新するため `supabase/social_notices_analytics_images_migration.sql` を再実行する。
-- Supabaseの `username-auth` Edge Functionに現行GitHub版がDeployされていることを確認する。GitHub更新だけではEdge Functionは更新されない。
+- Supabaseの `username-auth` と `push-notifications` Edge Functionに現行GitHub版がDeployされていることを確認する。特に `push-notifications` は `claim_push_subscription` RPCを使う版が必要。GitHub更新だけではEdge Functionは更新されない。新SQLは既存の認証・管理者・グループ・通知・共有制御・ホワイトボード関連SQLの後に実行する。
 - この環境からSupabase実DB・Storage・ブラウザ複数端末での動作は実行できていない。画像アップロード、メンバー外アクセス拒否、報告返信通知、分析値、スマートフォン表示は実機確認が必要。
 
 ## 1.3.0 セキュリティ・導入上の注意
