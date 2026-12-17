@@ -57,3 +57,27 @@
 - Edge Function最新版は `supabase/functions/username-auth/index.ts`。この更新は必ずSupabase Dashboardの `username-auth` に全置換して再Deployする。Verify JWTはOFFのまま。JWT鍵やSecretsの変更は不要。
 - デプロイ前のHTMLだけではチャット・タイマー・プロフィールRPCは動作しない。SQL実行後にEdge Function再Deployを行い、GitHub Pagesを再読み込みする。
 - 実環境の複数ユーザー同時操作、RLS、プロフィールの共有ON/OFF、管理者パスワード再確認の動作試験は未完了。テストアカウント2つ以上で確認する。
+
+## 2026-12-17 UI・通知機能拡張（v1.2.0）
+
+- ヘッダーに日本時間の現在時刻（HH:MM:SS）を1秒間隔で表示。
+- タスクに `scope`（学習範囲）を追加。旧タスクは未設定として扱い、教材名と範囲を一覧・ダッシュボードへ表示。
+- 優先度バッジを色・サイズ・太字で強調。
+- モバイル幅でヘッダー、ナビ、タスク、フォーム、カレンダーを再配置。
+- 教材に `type: "paper" | "digital"` を追加。デジタル教材は総ページ数を0としてページ範囲入力を無効化し、ユニット名と `doneUnits` で進捗を管理する。既存教材は紙教材として扱う。
+- 表示テーマは `data.settings.theme` に `light` / `dark` / `device` を保存。deviceはprefers-color-schemeに追従。
+- 学習カレンダーは年別ヒートマップと月別7列表示を切り替える。日付クリックの詳細表示は両方で共通。
+- 教科配列の先頭に「全教科」を補完。旧v1・v2データとクラウド復元データにも補完する。
+- `app-status.json` を45秒ごとに確認し、メンテナンス中または新バージョン公開をアプリ内バナーで通知。公開時はversionをAPP_VERSIONと合わせ、メンテナンス時はmaintenance=true/messageを設定する。
+- `sw.js` はアプリ配下のService Worker。キャッシュ名はstudy-motivate-で始まるものに限定して削除し、同一オリジン上の他GitHub Pagesアプリのキャッシュを消さないこと。
+- Push APIは `supabase/functions/push-notifications/index.ts`。購読情報は `push_subscriptions` に保存し、service_roleのみアクセス可能。送信は管理者パスワード再確認トークン必須。期限切れ購読(404/410)は自動削除。
+- VAPID秘密鍵はEdge Function Secretsのみ。GitHubへコミットしない。公開鍵・秘密鍵は `vapid_keygen.html` でブラウザ内生成する。
+- Push導入には `supabase/push_notifications_migration.sql` の実行、Edge Function `push-notifications` のデプロイ、Secrets `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` の設定が必要。
+- Edge FunctionのVerify JWTはOFF。関数内でSupabase JWKSを用いて通常JWTと5分有効のadmin-step-up JWTを検証する。
+- GitHub PagesはHTTPSが必要。iOSは対応OS・ブラウザのPWAインストール要件を満たす必要がある。通知許可はユーザー操作で取得する。
+
+### 保守上の注意
+- `app-status.json` のversionはindex.html内APP_VERSIONと一致させる。次回リリースでは両方を更新する。
+- メンテナンス告知を出すときはapp-status.jsonのmaintenance=trueとmessageを設定し、作業完了後にfalseへ戻す。
+- Push通知はユーザーが端末ごとに有効化した購読者にのみ届く。アプリ内更新バナーはログイン不要。
+- VAPID鍵を再生成すると既存購読が無効になるため、鍵の再生成は避ける。
