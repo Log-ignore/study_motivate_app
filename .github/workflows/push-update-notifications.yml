@@ -1,0 +1,59 @@
+name: Push通知（メンテナンス・アップデート）
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app-status.json"
+permissions:
+  contents: read
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: リポジトリを取得
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: 状態変化を検知してPush通知
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+          PUSH_AUTOMATION_SECRET: ${{ secrets.PUSH_AUTOMATION_SECRET }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${PUSH_AUTOMATION_SECRET:-}" ]]; then
+            echo "::warning::PUSH_AUTOMATION_SECRET が未登録のため通知をスキップしました。"
+            exit 0
+          fi
+          CURRENT_VERSION="$(jq -r '.version // ""' app-status.json)"
+          CURRENT_MAINT="$(jq -r '.maintenance // false' app-status.json)"
+          MESSAGE="$(jq -r '.message // ""' app-status.json)"
+          PREVIOUS_VERSION=""
+          PREVIOUS_MAINT="false"
+          if git cat-file -e "${BEFORE_SHA}:app-status.json" 2>/dev/null; then
+            PREVIOUS="$(git show "${BEFORE_SHA}:app-status.json")"
+            PREVIOUS_VERSION="$(jq -r '.version // ""' <<< "$PREVIOUS")"
+            PREVIOUS_MAINT="$(jq -r '.maintenance // false' <<< "$PREVIOUS")"
+          fi
+          TITLE=""
+          BODY=""
+          if [[ "$CURRENT_MAINT" == "true" && "$PREVIOUS_MAINT" != "true" ]]; then
+            TITLE="メンテナンス開始のお知らせ"
+            BODY="${MESSAGE:-Study Motivate は現在アップデート・メンテナンス中です。完了までしばらくお待ちください。}"
+          elif [[ "$PREVIOUS_MAINT" == "true" && "$CURRENT_MAINT" != "true" ]]; then
+            TITLE="アップデート完了のお知らせ"
+            BODY="${MESSAGE:-Study Motivate のアップデートが完了しました。アプリを再読み込みしてください。}"
+          elif [[ "$CURRENT_MAINT" != "true" && "$CURRENT_VERSION" != "$PREVIOUS_VERSION" ]]; then
+            TITLE="Study Motivate を更新しました"
+            BODY="${MESSAGE:-新しいバージョンを公開しました。アプリを再読み込みしてください。}"
+          else
+            echo "通知対象となる状態変化はありません。"
+            exit 0
+          fi
+          PAYLOAD="$(jq -nc --arg title "$TITLE" --arg body "$BODY" '{action:"automation_broadcast",title:$title,body:$body}')"
+          curl --fail-with-body --silent --show-error \
+            -X POST "https://yibfbtfmzhmfkdmnstoi.supabase.co/functions/v1/push-notifications" \
+            -H "apikey: sb_publishable_KNbMKwNW4MGcQAJHBIbkmw_2Mw6py14" \
+            -H "x-automation-secret: ${PUSH_AUTOMATION_SECRET}" \
+            -H "Content-Type: application/json" \
+            --data "$PAYLOAD"
