@@ -34,6 +34,19 @@ alter table public.admin_reports enable row level security;
 revoke all on public.admin_reports from public,anon,authenticated;
 grant all on public.admin_reports to service_role;
 
+create table if not exists public.push_subscriptions(
+ id uuid primary key default gen_random_uuid(),
+ user_id uuid not null references public.app_users(id) on delete cascade,
+ endpoint text not null unique,
+ subscription jsonb not null,
+ created_at timestamptz not null default now(),
+ updated_at timestamptz not null default now()
+);
+create index if not exists push_subscriptions_user_id_idx on public.push_subscriptions(user_id);
+alter table public.push_subscriptions enable row level security;
+revoke all on public.push_subscriptions from public,anon,authenticated;
+grant all on public.push_subscriptions to service_role;
+
 insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
 values('group-chat-images','group-chat-images',false,5242880,array['image/jpeg','image/png','image/webp','image/gif'])
 on conflict(id) do update set public=false,file_size_limit=5242880,allowed_mime_types=excluded.allowed_mime_types;
@@ -66,6 +79,22 @@ with check(case when bucket_id='group-chat-images'
 drop policy if exists group_chat_images_owner_delete on storage.objects;
 create policy group_chat_images_owner_delete on storage.objects for delete to authenticated
 using(bucket_id='group-chat-images' and split_part(name,'/',2)=auth.uid()::text);
+
+create or replace function public.claim_push_subscription(p_user_id uuid,p_endpoint text,p_subscription jsonb)
+returns boolean language plpgsql security definer set search_path = '' as $fn$
+declare claimed boolean;
+begin
+ if p_user_id is null or p_endpoint is null or char_length(p_endpoint)>2048 or p_subscription is null then raise exception 'invalid push subscription'; end if;
+ insert into public.push_subscriptions(user_id,endpoint,subscription,updated_at)
+ values(p_user_id,p_endpoint,p_subscription,now())
+ on conflict(endpoint) do update set subscription=excluded.subscription,updated_at=now()
+ where public.push_subscriptions.user_id=excluded.user_id
+ returning true into claimed;
+ return coalesce(claimed,false);
+end;
+$fn$;
+revoke all on function public.claim_push_subscription(uuid,text,jsonb) from public,anon,authenticated;
+grant execute on function public.claim_push_subscription(uuid,text,jsonb) to service_role;
 
 create table if not exists public.app_notices(
  id uuid primary key default gen_random_uuid(),
