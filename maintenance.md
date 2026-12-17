@@ -159,3 +159,27 @@
 - JSON/クラウド復元ではネストした教材・ユニット・タスク・記録・テスト範囲を検証し、5MBを超えるJSONは拒否する。HTMLへ出力するユーザー由来文字列は `esc()` でエスケープする。
 - Edge FunctionのJSON本文は16KB上限。訪問計測はIPハッシュ単位で15分20回に制限する。
 - 静的監査ではHTML ID重複、静的DOM参照漏れ、JS構文エラーは検出されなかった。Supabase実環境のSQL適用・Storage RLS・Edge Function配信・Cron/通知配信は別途実機確認が必要。
+
+
+## 1.3.3 実装・監査記録（2026-12-17）
+
+### UI・機能
+- 通知テンプレートは release / complete / test の3種類。maintenance-startは削除。release本文は `APP_VERSION` から `ver.1.3.3` 形式で生成。
+- グループ作成・招待・一覧を独立した `page-groups` に移動し、フレンド画面はフレンド機能に限定。
+- ログイン状態に応じてフレンド／グループのゲスト案内と本体を切替。ログイン済みでフレンド案内が残らないことを確認。
+- 共有範囲の説明を新規登録画面と設定画面へ配置し、フレンド画面から削除。
+- ダッシュボードの今日の学習時間と目標カードの説明重複を解消し、「今日の予定」を「学習計画」に統一。
+- ホワイトボードは最大82vh/960px（モバイルは75vh/70vh）、coalesced pointer eventsとquadraticCurveToで線を平滑化。ストローク上限2000点は維持。
+- ファビコンは実在するリポジトリ直下の `favion_new.png` を参照。`fa/favion_new.png` はGitHub上で404だったため、存在する同名ファイルを利用。
+
+### Presence・プライバシー
+- 新規SQL `supabase/presence_migration.sql` は `user_presence` を作成し、直接のテーブル権限を `anon` / `authenticated` から剥奪。書込み・読取りはSecurity Definer RPCのみ。
+- `touch_user_presence` と `clear_user_presence` は `auth.uid()` の本人行だけを操作。
+- `get_visible_user_presence` は本人、承認済みフレンド、同一グループメンバーに限り状態を返す。任意の他ユーザーIDを指定しても関係がなければ返さない。管理者フラグによる除外はしない。
+- ブラウザは45秒ごと、タブ復帰時、ネットワーク復帰時に更新。120秒以内のheartbeatをオンラインと判定。ログアウト時は自分の行を削除。
+- ブラウザを強制終了した場合は削除できないため、120秒後に自動的にオフライン扱いになる。
+
+### 適用
+- Supabase SQL Editorで `supabase/presence_migration.sql` を一度実行。
+- Edge Functionの変更は不要。既存の独自JWTに含まれる `sub` を `auth.uid()` として利用する。
+- ファビコンとService Workerのキャッシュ名を更新。`APP_VERSION` / `app-status.json` / `version.md` / Service Workerを1.3.3に統一。
