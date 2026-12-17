@@ -151,6 +151,8 @@ begin
   end if;
   v_status:=case when p_approve then 'accepted' else 'rejected' end;
   update public.group_action_requests set status=v_status,responded_at=now() where id=p_request_id;
+  update public.app_notices set source_key='group-action-processed:'||p_request_id::text
+  where user_id=auth.uid() and source_key='group-action:'||p_request_id::text;
   if v_req.action_type='invite' then
     v_title:=case when p_approve then 'グループ招待を承認しました' else 'グループ招待を辞退しました' end;
     v_body:=coalesce(v_group_name,'グループ')||case when p_approve then 'への参加が完了しました。' else 'への招待を辞退しました。' end;
