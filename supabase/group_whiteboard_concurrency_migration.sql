@@ -1,0 +1,92 @@
+-- Study Motivate 共有ホワイトボードの同時編集競合対策
+-- Supabase SQL Editorで一度実行してください。
+-- 既存のgroup_whiteboardsテーブル・RLSポリシーは維持し、保存をDB内で原子的に統合します。
+
+CREATE OR REPLACE FUNCTION public.merge_whiteboard_jsonb(a jsonb, b jsonb)
+RETURNS jsonb
+LANGUAGE plpgsql
+IMMUTABLE
+SET search_path = public
+AS $$
+DECLARE
+  reset_time numeric;
+  merged_notes jsonb;
+  merged_strokes jsonb;
+BEGIN
+  reset_time := GREATEST(
+    COALESCE(NULLIF(a->>'resetAt','')::numeric, 0),
+    COALESCE(NULLIF(b->>'resetAt','')::numeric, 0)
+  );
+
+  SELECT COALESCE(jsonb_agg(item ORDER BY item->>'id'), '[]'::jsonb)
+    INTO merged_notes
+  FROM (
+    SELECT DISTINCT ON (COALESCE(item->>'id', md5(item::text)))
+      item
+    FROM (
+      SELECT value AS item FROM jsonb_array_elements(COALESCE(a->'notes','[]'::jsonb))
+      UNION ALL
+      SELECT value AS item FROM jsonb_array_elements(COALESCE(b->'notes','[]'::jsonb))
+    ) all_items
+    WHERE reset_time = 0 OR COALESCE(NULLIF(item->>'updatedAt','')::numeric,0) > reset_time
+    ORDER BY
+      COALESCE(item->>'id', md5(item::text)),
+      COALESCE(NULLIF(item->>'updatedAt','')::numeric,0) DESC
+  ) picked;
+
+  SELECT COALESCE(jsonb_agg(item ORDER BY item->>'id'), '[]'::jsonb)
+    INTO merged_strokes
+  FROM (
+    SELECT DISTINCT ON (COALESCE(item->>'id', md5(item::text)))
+      item
+    FROM (
+      SELECT value AS item FROM jsonb_array_elements(COALESCE(a->'strokes','[]'::jsonb))
+      UNION ALL
+      SELECT value AS item FROM jsonb_array_elements(COALESCE(b->'strokes','[]'::jsonb))
+    ) all_items
+    WHERE reset_time = 0 OR COALESCE(NULLIF(item->>'createdAt','')::numeric,0) > reset_time
+    ORDER BY
+      COALESCE(item->>'id', md5(item::text)),
+      COALESCE(NULLIF(item->>'createdAt','')::numeric,0) DESC
+  ) picked;
+
+  RETURN jsonb_build_object(
+    'notes', merged_notes,
+    'strokes', merged_strokes,
+    'resetAt', reset_time,
+    'space', COALESCE(b->'space', a->'space', jsonb_build_object('width',0,'height',0))
+  );
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.merge_group_whiteboard(
+  p_group_id uuid,
+  p_board_data jsonb,
+  p_updated_by uuid
+)
+RETURNS public.group_whiteboards
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = public
+AS $$
+DECLARE
+  saved public.group_whiteboards;
+BEGIN
+  INSERT INTO public.group_whiteboards (group_id, board_data, updated_by)
+  VALUES (p_group_id, COALESCE(p_board_data, '{}'::jsonb), p_updated_by)
+  ON CONFLICT (group_id) DO UPDATE
+    SET board_data = public.merge_whiteboard_jsonb(
+          public.group_whiteboards.board_data,
+          EXCLUDED.board_data
+        ),
+        updated_by = EXCLUDED.updated_by,
+        updated_at = now()
+  RETURNING * INTO saved;
+
+  RETURN saved;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.merge_whiteboard_jsonb(jsonb,jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.merge_group_whiteboard(uuid,jsonb,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.merge_group_whiteboard(uuid,jsonb,uuid) TO authenticated;
