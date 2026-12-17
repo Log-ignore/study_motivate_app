@@ -136,3 +136,10 @@
 - ホワイトボードの描画領域を拡大し、coalesced pointer eventsと二次曲線による平滑化を追加。
 - 指定ファビコン、共有情報の登録画面・設定画面への移動、ダッシュボードの重複表示と用語を整理。
 - オンライン状態管理用SQL `supabase/presence_migration.sql` を追加。
+
+
+### 1.9.2 — 2026-12-18
+- 学習分析の時間集計で、秒数・分数の各保存形式と開始・終了時刻からの算出に対応。
+- Push通知の送信失敗時に重複防止イベントを解除し、次回の定期実行で再試行できるよう修正。
+- グループ退出申請のお知らせ本文に申請者名を含め、既存の未処理申請通知にも名前を反映するSQLを追加。
+- `supabase/group_invitation_exit_approval_migration.sql` の再実行が必要。`push-notifications` Edge Functionも再Deployする。
