@@ -43,7 +43,7 @@ create policy group_chat_images_member_insert on storage.objects for insert to a
 with check(case when bucket_id='group-chat-images'
   and split_part(name,'/',1) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
   and split_part(name,'/',2)=auth.uid()::text
-  and name ~* '^[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}\.(jpg|png|webp|gif)$'
+  and name ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp|gif)$'
   then public.is_group_member(auth.uid(),split_part(name,'/',1)::uuid) else false end);
 drop policy if exists group_chat_images_owner_delete on storage.objects;
 create policy group_chat_images_owner_delete on storage.objects for delete to authenticated
