@@ -164,7 +164,7 @@ GitHub Pagesではリポジトリ直下の index.html から起動します。�
 - グループ内では、そのグループのオーナーによる共有設定を優先
 
 ### 管理者操作の保護
-- 管理者アカウント管理は設定ページへ移動
+- 管理者アカウント管理・報告対応・通知送信は管理者専用の「管理者機能」タブに集約
 - アカウント管理・報告確認などの管理操作には管理者パスワードの再確認が必要
 - 確認トークンは5分間のみ有効で、ブラウザの永続ストレージには保存しません
 
@@ -187,7 +187,7 @@ GitHub Pagesではリポジトリ直下の index.html から起動します。�
 2. Supabase Dashboard → Edge Functions → Secretsへ `VAPID_PUBLIC_KEY`、`VAPID_PRIVATE_KEY`、`VAPID_SUBJECT=https://log-ignore.github.io/study_motivate_app/` を登録する。秘密鍵はGitHubへ保存しない。
 3. SQL Editorで [push_notifications_migration.sql](supabase/push_notifications_migration.sql) を一度実行する。
 4. Edge Functionsに `push-notifications` を作成し、[index.ts](supabase/functions/push-notifications/index.ts) の全文を貼り付けてDeployする。Verify JWTはOFFにする（関数内でJWT検証）。
-5. アプリの設定 → プッシュ通知から、ログイン状態で端末ごとに通知を有効化する。
+5. 新規登録時に通知を有効化するか選択できます。既存アカウントはアプリの設定 → プッシュ通知から端末ごとに有効化できます。
 6. 管理者は管理者パスワード確認後、「利用者へのプッシュ通知」から購読者へ通知できる。
 
 更新通知の状態はリポジトリ直下の `app-status.json` で管理する。メンテナンス中は `maintenance` をtrueにし、完了後にfalseへ戻す。新バージョン公開時は `app-status.json` の `version` と `index.html` のAPP_VERSIONを同じ値に更新する。
@@ -207,3 +207,12 @@ GitHub Pagesではリポジトリ直下の index.html から起動します。�
 - カウントダウンタイマーは残り5分・1分・終了時に、購読済みのアカウントへ通知します。タイマー処理はブラウザ上で動作するため、アプリのページを閉じた場合やブラウザが完全終了した場合は通知時刻を保証できません。
 - `app-status.json` のメンテナンス開始・終了やバージョン更新をGitHub Actionsで検知し、Push購読者へ自動通知します。これを利用するにはSupabase Edge Function SecretとGitHub Actions Secretに同じ `PUSH_AUTOMATION_SECRET` を登録してください。
 - アップデート開始時は `app-status.json` の `maintenance` を `true` にしてコミットし、作業完了後は新しい `version` に更新して `maintenance:false` に戻してコミットします。開始・完了をそれぞれ一度だけ通知します。
+
+
+### 自動Push通知の追加設定（1.2.2）
+1. Supabase Dashboard → Edge Functions → Secretsに `PUSH_AUTOMATION_SECRET` を登録。
+2. GitHubリポジトリ Settings → Secrets and variables → Actions → New repository secretにも同じ値を `PUSH_AUTOMATION_SECRET` として登録。
+3. `push-notifications` Edge Functionを最新版の `supabase/functions/push-notifications/index.ts` で再Deployする（Verify JWTはOFF）。
+4. 以後、`app-status.json` のメンテナンス開始・終了、またはバージョン更新をコミットすると自動通知される。
+
+タイマー通知はカウントダウン中にページのJavaScriptが動作していることが前提です。ブラウザを完全終了しても指定時刻に送るサーバー予約型タイマー通知ではありません。
