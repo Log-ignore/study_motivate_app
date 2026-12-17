@@ -71,7 +71,7 @@ begin
   insert into public.app_notices(user_id,title,body,notice_type,source_key)
   select p_recipient_id,'グループへの招待',
     coalesce(g.name,'グループ')||'に招待されました。お知らせから招待を承認または辞退できます。',
-    'group_invite','group-action:'||v_id::text
+    'system','group-action:invite:'||v_id::text
   from public.study_groups g where g.id=p_group_id;
   return v_id;
 end;
@@ -107,7 +107,7 @@ begin
   insert into public.app_notices(user_id,title,body,notice_type,source_key)
   select v_owner,'グループ退出の承認依頼',
     coalesce(g.name,'グループ')||'から退出したいメンバーがいます。お知らせから承認または却下してください。',
-    'group_exit_request','group-action:'||v_id::text
+    'system','group-action:exit:'||v_id::text
   from public.study_groups g where g.id=p_group_id;
   return v_id;
 end;
@@ -152,7 +152,7 @@ begin
   v_status:=case when p_approve then 'accepted' else 'rejected' end;
   update public.group_action_requests set status=v_status,responded_at=now() where id=p_request_id;
   update public.app_notices set source_key='group-action-processed:'||p_request_id::text
-  where user_id=auth.uid() and source_key='group-action:'||p_request_id::text;
+  where user_id=auth.uid() and source_key in ('group-action:invite:'||p_request_id::text,'group-action:exit:'||p_request_id::text);
   if v_req.action_type='invite' then
     v_title:=case when p_approve then 'グループ招待を承認しました' else 'グループ招待を辞退しました' end;
     v_body:=coalesce(v_group_name,'グループ')||case when p_approve then 'への参加が完了しました。' else 'への招待を辞退しました。' end;
@@ -161,7 +161,7 @@ begin
     v_body:=coalesce(v_group_name,'グループ')||case when p_approve then 'から退出しました。' else 'からの退出申請は却下されました。' end;
   end if;
   insert into public.app_notices(user_id,title,body,notice_type,source_key)
-  values(v_req.requester_id,v_title,v_body,'group_action_result','group-action-result:'||p_request_id::text);
+  values(v_req.requester_id,v_title,v_body,'system','group-action-result:'||p_request_id::text);
   return v_status;
 end;
 $fn$;
