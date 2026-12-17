@@ -2,6 +2,20 @@
 -- Supabase SQL Editorで全文を一度実行してください。再実行可能です。
 begin;
 
+create table if not exists public.admin_reports(
+ id uuid primary key default gen_random_uuid(),
+ reporter_id uuid not null references public.app_users(id) on delete restrict,
+ reporter_username text not null,
+ category text not null check(category in ('bug','account','safety','request','other')),
+ subject text not null check(char_length(subject) between 1 and 60),
+ message text not null check(char_length(message) between 10 and 2000),
+ status text not null default 'open' check(status in ('open','closed')),
+ created_at timestamptz not null default now()
+);
+alter table public.admin_reports enable row level security;
+revoke all on public.admin_reports from public,anon,authenticated;
+grant all on public.admin_reports to service_role;
+
 insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
 values('group-chat-images','group-chat-images',false,5242880,array['image/jpeg','image/png','image/webp','image/gif'])
 on conflict(id) do update set public=false,file_size_limit=5242880,allowed_mime_types=excluded.allowed_mime_types;
@@ -74,6 +88,22 @@ alter table public.admin_reports add column if not exists admin_reply text;
 alter table public.admin_reports add column if not exists replied_at timestamptz;
 alter table public.admin_reports add column if not exists replied_by uuid references public.app_users(id) on delete set null;
 
+create or replace function public.admin_reply_to_report(p_report_id uuid,p_reply text,p_actor_id uuid)
+returns uuid language plpgsql security definer set search_path = '' as $fn$
+declare v_report public.admin_reports%rowtype;
+begin
+ if p_actor_id is null or char_length(btrim(coalesce(p_reply,''))) not between 1 and 2000 then raise exception 'invalid report reply'; end if;
+ select * into v_report from public.admin_reports where id=p_report_id for update;
+ if not found then raise exception 'report not found'; end if;
+ update public.admin_reports set admin_reply=btrim(p_reply),replied_at=now(),replied_by=p_actor_id where id=p_report_id;
+ insert into public.app_notices(user_id,title,body,notice_type,related_report_id)
+ values(v_report.reporter_id,'報告への返信：'||v_report.subject,btrim(p_reply),'report_reply',p_report_id);
+ return v_report.reporter_id;
+end;
+$fn$;
+revoke all on function public.admin_reply_to_report(uuid,text,uuid) from public,anon,authenticated;
+grant execute on function public.admin_reply_to_report(uuid,text,uuid) to service_role;
+
 create table if not exists public.site_visits(
  visitor_hash text not null check(visitor_hash ~ '^[0-9a-f]{64}$'),
  visit_date date not null,
@@ -101,6 +131,24 @@ $fn$;
 revoke all on function public.track_site_visit(text,date,uuid) from public,anon,authenticated;
 grant execute on function public.track_site_visit(text,date,uuid) to service_role;
 
+create or replace function public.get_group_ranking(p_group_id uuid,p_period_days integer default 7)
+returns table(user_id uuid,total_seconds bigint)
+language plpgsql stable security definer set search_path = '' as $fn$
+begin
+ if auth.uid() is null or not public.is_group_member(auth.uid(),p_group_id) then raise exception 'グループ参加者のみ利用できます'; end if;
+ if p_period_days not in (0,7,30) then raise exception '集計期間が不正です'; end if;
+ return query select s.user_id,sum(s.total_seconds)::bigint
+ from public.study_daily_stats s
+ join public.group_members gm on gm.group_id=p_group_id and gm.user_id=s.user_id
+ left join public.profiles p on p.id=s.user_id
+ where (s.user_id=auth.uid() or (coalesce(gm.share_stats_override,p.share_stats)=true and not public.is_blocked_between(auth.uid(),s.user_id)))
+ and (p_period_days=0 or s.study_date >= ((now() at time zone 'Asia/Tokyo')::date-(p_period_days-1)))
+ group by s.user_id;
+end;
+$fn$;
+revoke all on function public.get_group_ranking(uuid,integer) from public,anon;
+grant execute on function public.get_group_ranking(uuid,integer) to authenticated;
+
 create or replace function public.get_site_analytics()
 returns jsonb language plpgsql stable security definer set search_path = '' as $fn$
 declare
@@ -117,12 +165,12 @@ begin
  prev_compare_end := least(prev_end,prev_start+compare_days);
  select count(distinct visitor_hash),coalesce(sum(visit_count),0) into visitors_now,views_now from public.site_visits where visit_date between month_start and today_j;
  select count(distinct visitor_hash),coalesce(sum(visit_count),0) into visitors_prev,views_prev from public.site_visits where visit_date between prev_start and prev_compare_end;
- select count(*) into regs_now from public.app_users where created_at >= month_start::timestamptz and created_at < next_start::timestamptz;
- select count(*) into regs_prev from public.app_users where created_at >= prev_start::timestamptz and created_at < (prev_compare_end+1)::timestamptz;
+ select count(*) into regs_now from public.app_users where created_at >= (month_start::timestamp at time zone 'Asia/Tokyo') and created_at < (next_start::timestamp at time zone 'Asia/Tokyo');
+ select count(*) into regs_prev from public.app_users where created_at >= (prev_start::timestamp at time zone 'Asia/Tokyo') and created_at < ((prev_compare_end+1)::timestamp at time zone 'Asia/Tokyo');
  select count(*) into accounts from public.app_users;
  select count(distinct user_id),coalesce(avg(day_count),0) into active_users,avg_days from (
-   select user_id,count(distinct visit_date)::numeric as day_count from public.site_visits
-   where user_id is not null and visit_date between today_j-29 and today_j group by user_id
+   select v.user_id,count(distinct v.visit_date)::numeric as day_count from public.site_visits v join public.app_users u on u.id=v.user_id and u.is_disabled=false
+   where v.user_id is not null and v.visit_date between today_j-29 and today_j group by v.user_id
  ) active;
  return jsonb_build_object('current_month_visitors',visitors_now,'previous_month_visitors',visitors_prev,'current_month_pageviews',views_now,'previous_month_pageviews',views_prev,'current_month_registrations',regs_now,'previous_month_registrations',regs_prev,'total_accounts',accounts,'active_users_30d',active_users,'activity_rate',case when accounts=0 then 0 else round(active_users::numeric/accounts*100,1) end,'avg_active_days_30d',round(avg_days,1),'comparison_period_days',compare_days+1,'as_of',now());
 end;
