@@ -26,10 +26,15 @@ create or replace function public.claim_due_scheduled_push_notifications()
 returns setof public.scheduled_push_notifications
 language sql security definer set search_path = ''
 as $fn$
+  update public.scheduled_push_notifications
+  set status='failed',last_error='送信処理がタイムアウトしました',updated_at=now()
+  where status='sending' and updated_at<now()-interval '10 minutes' and attempts>=3;
   with due as (
     select id from public.scheduled_push_notifications
-    where status='scheduled' and coalesce(next_attempt_at,scheduled_at)<=now()
-    order by coalesce(next_attempt_at,scheduled_at) for update skip locked limit 50
+    where (status='scheduled' and coalesce(next_attempt_at,scheduled_at)<=now())
+       or (status='sending' and updated_at<now()-interval '10 minutes' and attempts<3)
+    order by coalesce(next_attempt_at,scheduled_at)
+    for update skip locked limit 50
   )
   update public.scheduled_push_notifications s
   set status='sending',attempts=s.attempts+1,updated_at=now(),next_attempt_at=null
