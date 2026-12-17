@@ -1,7 +1,7 @@
 -- Study Motivate: 全体お知らせを一般ユーザーにも表示するための権限修正
 -- 既存のユーザー別お知らせ・既読機能のポリシーは変更しません。
 
-DO $migration$
+DO $
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM pg_policies
@@ -29,6 +29,6 @@ BEGIN
       USING (user_id IS NULL);
   END IF;
 END
-$migration$;
+$;
 
 GRANT SELECT ON TABLE public.app_notices TO authenticated, anon;
