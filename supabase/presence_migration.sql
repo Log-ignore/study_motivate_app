@@ -65,6 +65,10 @@ as $$
           )
       )
       or exists (
+        select 1 from public.app_users admin_user
+        where admin_user.id = auth.uid() and admin_user.is_admin is true
+      )
+      or exists (
         select 1
         from public.group_members mine
         join public.group_members other on other.group_id = mine.group_id
