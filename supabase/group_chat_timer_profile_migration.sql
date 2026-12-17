@@ -69,7 +69,7 @@ begin
   if auth.uid() is null or not public.is_group_member(auth.uid(),p_group_id) then
     raise exception 'グループ参加者のみ操作できます';
   end if;
-  if p_action not in ('start','pause','reset') then
+  if p_action is null or p_action not in ('start','pause','reset') then
     raise exception 'タイマー操作が不正です';
   end if;
   v_subject := coalesce(nullif(btrim(p_subject),''),'自由学習');
