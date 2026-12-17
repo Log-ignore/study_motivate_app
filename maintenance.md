@@ -147,3 +147,14 @@
 - 1.3.0のSQLをすでに実行していても、Storageポリシーを更新するため `supabase/social_notices_analytics_images_migration.sql` を再実行する。
 - Supabaseの `username-auth` Edge Functionに現行GitHub版がDeployされていることを確認する。GitHub更新だけではEdge Functionは更新されない。
 - この環境からSupabase実DB・Storage・ブラウザ複数端末での動作は実行できていない。画像アップロード、メンバー外アクセス拒否、報告返信通知、分析値、スマートフォン表示は実機確認が必要。
+
+## 1.3.0 セキュリティ・導入上の注意
+- 新規SQL `supabase/social_notices_analytics_images_migration.sql` は、既存の認証・管理者・グループ・プッシュ通知・グループ詳細・共有制御・ホワイトボード関連SQLを適用した後に実行する。特にこのSQLは `get_group_ranking` を最終定義し、`share_stats_override` を反映する。これより後に古い `group_social_details_migration.sql` を再実行すると古いランキング関数に戻るため、再実行しない。
+- 新SQLは管理者監査ログの操作種別を拡張し、報告返信・お知らせ公開を許可する。返信のDB更新と個人宛てお知らせ作成は `admin_reply_to_report` RPC内で同一トランザクションとして実行する。
+- プッシュ購読の所有者確認は `claim_push_subscription` RPCで原子的に実行する。別アカウントが登録済みのendpointを上書きできない。
+- `site_visits` はlocalStorageのランダムIDをEdge FunctionでSHA-256化して日別集計する。IPアドレス・生IDは保存しない。訪問者数はブラウザ単位の概算で、ストレージ消去や別ブラウザは別訪問者として数える。活用度は停止アカウントを除く登録者のうち、直近30日にログイン状態で訪問した割合。
+- `username-auth` と `push-notifications` のEdge Functionは最新版へ再Deployする。どちらもDashboardのVerify JWTをOFFにし、関数内部で独自JWT/管理者step-upまたは専用秘密ヘッダーを検証する。リポジトリの `supabase/config.toml` にも両設定を記録。
+- グループ画像は非公開Storage bucket `group-chat-images` に保存し、UUIDパス・メンバーRLS・MIME/5MB制限を適用。署名URLは10分で失効。SVG/HTMLは許可しない。
+- JSON/クラウド復元ではネストした教材・ユニット・タスク・記録・テスト範囲を検証し、5MBを超えるJSONは拒否する。HTMLへ出力するユーザー由来文字列は `esc()` でエスケープする。
+- Edge FunctionのJSON本文は16KB上限。訪問計測はIPハッシュ単位で15分20回に制限する。
+- 静的監査ではHTML ID重複、静的DOM参照漏れ、JS構文エラーは検出されなかった。Supabase実環境のSQL適用・Storage RLS・Edge Function配信・Cron/通知配信は別途実機確認が必要。
