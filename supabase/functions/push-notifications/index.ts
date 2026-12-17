@@ -43,8 +43,11 @@ const noticeRows=recipients.map(userId=>({
 user_id:userId,title:noticeTitle,body:noticeBody,notice_type:"system",
 source_key:"group-message:"+messageId+":"+userId
 }));
-const {error:noticeError}=await db.from("app_notices").upsert(noticeRows,{onConflict:"source_key",ignoreDuplicates:true});
+for(const notice of noticeRows){
+const {error:noticeError}=await db.from("app_notices").insert(notice);
+if(noticeError?.code==="23505")continue;
 if(noticeError)throw noticeError;
+}
 // Pushの重複送信防止。お知らせ登録はPush購読の有無・VAPID設定に依存させない。
 const {error:claimError}=await db.from("group_message_push_events").insert({message_id:messageId});
 if(claimError?.code==="23505")return out({ok:true,duplicate:true,sent:0,failed:0,notices:recipients.length});
