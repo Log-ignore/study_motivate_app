@@ -100,7 +100,7 @@ const {error:cleanupError}=await db.from("test_push_reminders").delete().lt("tes
 if(cleanupError)throw cleanupError;
 const {data:plans,error}=await db.from("test_push_reminders").select("user_id,test_id,test_name,test_date").gte("test_date",todayJst);
 if(error)throw error;
-webpush.setVapidDetails(VAPID_SUBJECT,VAPID_PRIVATE_KEY?VAPID_PRIVATE_KEY:"",VAPID_PRIVATE_KEY);
+webpush.setVapidDetails(VAPID_SUBJECT,VAPID_PUBLIC_KEY,VAPID_PRIVATE_KEY);
 let sent=0,failed=0,skipped=0,expired:string[]=[];
 for(const plan of plans||[]){
 const {data:subs,error:subError}=await db.from("push_subscriptions").select("endpoint,subscription").eq("user_id",plan.user_id);
