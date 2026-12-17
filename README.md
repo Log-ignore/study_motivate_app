@@ -132,8 +132,8 @@ GitHub Pagesではリポジトリ直下の index.html から起動します。�
 バージョン履歴は [version.md](version.md) を参照してください。
 
 
-### ヒント・管理者への報告
-- 「ヒント」ページに基本操作、機能説明、FAQ、管理者への報告フォームを追加しました。
+### ガイド・報告
+- 「ガイド・報告」ページで基本操作、最新の機能説明、FAQを確認できます。ログイン後は管理者への報告フォームも利用できます。
 - 報告機能はログイン後に利用できます。報告内容は管理者のみ閲覧でき、管理者は対応済みに変更できます。
 - 初回利用前にSupabase SQL Editorで `supabase/admin_reports_migration.sql` を実行し、Edge Function `username-auth` を最新版に再Deployしてください。
 
