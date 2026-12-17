@@ -7,7 +7,7 @@ RETURNS jsonb
 LANGUAGE plpgsql
 IMMUTABLE
 SET search_path = public
-AS $$
+AS $function$
 DECLARE
   reset_time numeric;
   reset_revision numeric;
@@ -65,7 +65,7 @@ BEGIN
     'space', COALESCE(b->'space', a->'space', jsonb_build_object('width',0,'height',0))
   );
 END;
-$$;
+$function$;
 
 -- 古いタブや旧バージョンから直接UPSERTされた場合も、既存データを丸ごと上書きしない。
 CREATE OR REPLACE FUNCTION public.guard_group_whiteboard_merge()
@@ -73,12 +73,12 @@ RETURNS trigger
 LANGUAGE plpgsql
 SECURITY INVOKER
 SET search_path = public
-AS $$
+AS $function$
 BEGIN
   NEW.board_data := public.merge_whiteboard_jsonb(OLD.board_data, NEW.board_data);
   RETURN NEW;
 END;
-$$;
+$function$;
 
 DROP TRIGGER IF EXISTS group_whiteboards_merge_before_update ON public.group_whiteboards;
 CREATE TRIGGER group_whiteboards_merge_before_update
@@ -95,7 +95,7 @@ RETURNS public.group_whiteboards
 LANGUAGE plpgsql
 SECURITY INVOKER
 SET search_path = public
-AS $$
+AS $function$
 DECLARE
   saved public.group_whiteboards;
 BEGIN
@@ -112,7 +112,7 @@ BEGIN
 
   RETURN saved;
 END;
-$$;
+$function$;
 
 REVOKE ALL ON FUNCTION public.merge_whiteboard_jsonb(jsonb,jsonb) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.merge_group_whiteboard(uuid,jsonb,uuid) FROM PUBLIC;
