@@ -73,7 +73,7 @@ RETURNS trigger
 LANGUAGE plpgsql
 SECURITY INVOKER
 SET search_path = public
-AS $
+AS $ 
 BEGIN
   NEW.board_data := public.merge_whiteboard_jsonb(OLD.board_data, NEW.board_data);
   RETURN NEW;
