@@ -184,3 +184,11 @@
 - Supabase SQL Editorで `supabase/group_invitation_exit_approval_migration.sql` を再実行する。`supabase/functions/push-notifications/index.ts` はEdge Function `push-notifications` に全置換して再Deployする。新しいSecretや追加テーブルは不要。
 - `APP_VERSION` / `app-status.json` / Service Workerキャッシュを1.9.2へ更新。ガイド・報告の既存機能説明は現行仕様と矛盾しないため、変更なし。
 - 要実機確認：学習分析の既存記録集計、退出申請通知の名前表示、テスト通知・グループ通知の送信失敗後の再試行、Push購読がない場合のお知らせ保持。
+
+
+## プッシュ通知の端末登録保持（v1.9.3 / 2026-12-18）
+- ログアウト処理から `disablePushNotifications(true)` の呼び出しを削除。ログアウト時にサーバー側の購読レコードもブラウザ側のPushSubscriptionも解除しない。
+- 端末の購読登録はアカウント単位でSupabase `push_subscriptions` に紐づく。ログアウト後も直前に登録したアカウント宛ての通知は端末に届く。
+- 通知を停止する場合は、設定画面または管理者機能の「この端末の通知を解除」を明示的に実行する。この操作はサーバー側登録とブラウザ側購読の両方を解除する。
+- 共有端末ではログアウト中も前のアカウント宛て通知が表示されるため注意。別アカウントで使う場合は、必要に応じて前アカウントで端末通知を解除してから登録し直す。
+- SQL変更・Edge Function変更なし。HTML/Service Workerのみ。
