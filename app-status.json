@@ -1,5 +1,5 @@
 {
-  "version": "1.3.9",
+  "version": "1.4.0",
   "maintenance": false,
-  "message": "Study Motivate 1.3.9：ホワイトボードのUndo/Redoと無限キャンバス操作に対応しました。"
+  "message": "Study Motivate 1.4.0：共有ホワイトボードの同時編集時に変更内容を統合し、上書き消失を防止しました。"
 }
