@@ -44,7 +44,7 @@
 
 ## 起動方法
 
-ローカル機能は study_motivate.html をブラウザで直接開いて利用できます。オンライン機能はHTTPSで公開したGitHub Pagesから開いてください。file:// で開いた場合、ブラウザの制約によりSupabaseへ接続できないことがあります。
+GitHub Pagesではリポジトリ直下の index.html から起動します。study_motivate.html も同じアプリ本体として保持しています。ローカル機能はどちらのHTMLを直接開いても利用できます。オンライン機能はHTTPSで公開したGitHub Pagesから開いてください。file:// で開いた場合、ブラウザの制約によりSupabaseへ接続できないことがあります。
 
 ## 保存・プライバシー上の注意
 
@@ -62,10 +62,12 @@
 
 ## ファイル構成
 
-- study_motivate.html：アプリ本体（単一ファイル）
-- maintenance.md：保守・実装上の注意事項
+- index.html：GitHub Pagesのトップページ（アプリ本体）
+- study_motivate.html：アプリ本体（index.htmlと同一内容）
 - README.md：利用者向け説明
 - supabase_setup.sql：Supabaseのテーブル・RLS・関数設定
+
+保守・実装上の内部情報は公開リポジトリに含めず、開発用リポジトリの maintenance.md で管理します。
 
 
 ### テスト対策
