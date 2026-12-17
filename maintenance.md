@@ -118,3 +118,11 @@
 - 学習タイマーは教科のみで開始可能。教材・ユニット・ページ範囲・メモは任意。ページを指定する場合のみ紙教材と開始／終了ページの入力を検証。
 - 今回追加SQL：'supabase/whiteboard_scheduled_push_migration.sql'。既存'push_notifications_migration.sql'は再実行不要。Edge Function 'push-notifications'は最新版へ再Deployし、'PUSH_CRON_SECRET'を登録する。
 - 静的検査：HTML内JS構文OK、ID重複なし、静的DOM参照の未定義なし。Supabase SQL・Cron・Push実配信・グループRLS・オフライン実機動作は未実行のため、SQL適用後に実機確認が必要。
+
+
+## 1.3.0 追加仕様（2026-12-17）
+- グループチャット画像はprivate Storage bucket `group-chat-images` に保存。5MB以下のJPEG/PNG/WebP/GIFのみ、グループ参加者のみ読み取り可能。署名URLは短期発行し、URL自体をDBへ保存しない。
+- `app_notices` は全体向け告知（user_id NULL）と利用者個別通知を保持。管理者の報告返信は対象ユーザーの個別通知へ追加。
+- `site_visits` はブラウザ生成のランダムIDをEdge FunctionでSHA-256化して保存。IPアドレスや生IDは保存しない。
+- 活用度は直近30日以内にログイン訪問した利用者数÷登録アカウント総数。学習記録の共有設定に依存しない。
+- 導入SQL: `supabase/social_notices_analytics_images_migration.sql`。Edge Function `username-auth` は最新版へ再Deployが必要。
