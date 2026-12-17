@@ -22,6 +22,9 @@ begin
   if v_user_id is null then
     raise exception 'authentication required' using errcode = '28000';
   end if;
+  if not exists (select 1 from public.app_users u where u.id = v_user_id and u.is_disabled is false) then
+    raise exception 'account disabled' using errcode = '42501';
+  end if;
   insert into public.user_presence(user_id, last_seen_at)
   values (v_user_id, now())
   on conflict (user_id) do update set last_seen_at = excluded.last_seen_at;
@@ -55,6 +58,7 @@ as $$
   from public.user_presence p
   where p.user_id = any(coalesce(p_user_ids, '{}'::uuid[]))
     and cardinality(coalesce(p_user_ids, '{}'::uuid[])) <= 500
+    and exists (select 1 from public.app_users caller where caller.id = auth.uid() and caller.is_disabled is false)
     and (
       p.user_id = auth.uid()
       or exists (
@@ -68,7 +72,7 @@ as $$
       )
       or exists (
         select 1 from public.app_users admin_user
-        where admin_user.id = auth.uid() and admin_user.is_admin is true
+        where admin_user.id = auth.uid() and admin_user.is_admin is true and admin_user.is_disabled is false
       )
       or exists (
         select 1
