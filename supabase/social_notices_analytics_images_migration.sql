@@ -209,7 +209,7 @@ declare
  compare_days integer := today_j-month_start;
  prev_compare_end date;
  visitors_now bigint; visitors_prev bigint; views_now bigint; views_prev bigint; visitors_all bigint; views_all bigint;
- regs_now bigint; regs_prev bigint; accounts bigint; active_users bigint; avg_days numeric;
+ regs_now bigint; regs_prev bigint; accounts bigint; enabled_accounts bigint; active_users bigint; avg_days numeric;
 begin
  prev_compare_end := least(prev_end,prev_start+compare_days);
  select count(distinct visitor_hash),coalesce(sum(visit_count),0) into visitors_all,views_all from public.site_visits;
@@ -217,12 +217,12 @@ begin
  select count(distinct visitor_hash),coalesce(sum(visit_count),0) into visitors_prev,views_prev from public.site_visits where visit_date between prev_start and prev_compare_end;
  select count(*) into regs_now from public.app_users where created_at >= (month_start::timestamp at time zone 'Asia/Tokyo') and created_at < (next_start::timestamp at time zone 'Asia/Tokyo');
  select count(*) into regs_prev from public.app_users where created_at >= (prev_start::timestamp at time zone 'Asia/Tokyo') and created_at < ((prev_compare_end+1)::timestamp at time zone 'Asia/Tokyo');
- select count(*) into accounts from public.app_users;
+ select count(*),count(*) filter(where is_disabled=false) into accounts,enabled_accounts from public.app_users;
  select count(distinct user_id),coalesce(avg(day_count),0) into active_users,avg_days from (
    select v.user_id,count(distinct v.visit_date)::numeric as day_count from public.site_visits v join public.app_users u on u.id=v.user_id and u.is_disabled=false
    where v.user_id is not null and v.visit_date between today_j-29 and today_j group by v.user_id
  ) active;
- return jsonb_build_object('all_time_visitors',visitors_all,'all_time_pageviews',views_all,'current_month_visitors',visitors_now,'previous_month_visitors',visitors_prev,'current_month_pageviews',views_now,'previous_month_pageviews',views_prev,'current_month_registrations',regs_now,'previous_month_registrations',regs_prev,'total_accounts',accounts,'active_users_30d',active_users,'activity_rate',case when accounts=0 then 0 else round(active_users::numeric/accounts*100,1) end,'avg_active_days_30d',round(avg_days,1),'comparison_period_days',compare_days+1,'as_of',now());
+ return jsonb_build_object('all_time_visitors',visitors_all,'all_time_pageviews',views_all,'current_month_visitors',visitors_now,'previous_month_visitors',visitors_prev,'current_month_pageviews',views_now,'previous_month_pageviews',views_prev,'current_month_registrations',regs_now,'previous_month_registrations',regs_prev,'total_accounts',accounts,'enabled_accounts',enabled_accounts,'active_users_30d',active_users,'activity_rate',case when enabled_accounts=0 then 0 else round(active_users::numeric/enabled_accounts*100,1) end,'avg_active_days_30d',round(avg_days,1),'comparison_period_days',compare_days+1,'as_of',now());
 end;
 $fn$;
 revoke all on function public.get_site_analytics() from public,anon,authenticated;
