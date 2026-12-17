@@ -183,7 +183,7 @@ function renderDashboardCalendar(){
   let bands=[];
   for(const s of sessionRangesForDay(k))for(const q of s.timeRanges){
    const a=new Date(q.startAt||q.start_at).getTime(),b=new Date(q.endAt||q.end_at).getTime(),base=new Date(k+'T00:00:00+09:00').getTime(),left=Math.max(0,(a-base)/86400000*100),width=Math.max(.15,(b-a)/86400000*100),subjects=s.subjects.length?s.subjects:['全教科'];
-   subjects.forEach((subject,j)=>bands.push('<div class="calendar-band horizontal-band" style="left:'+left+'%;width:'+width+'%;top:'+(j*100/subjects.length)+'%;height:'+Math.max(14,100/subjects.length)+'%;background:'+subjectColor(subject)+'" title="'+esc(k+' '+subject+' '+(s.note||'メモなし')+(s.corrected?'（修正）':''))+'"></div>'));
+   subjects.forEach((subject,j)=>bands.push('<div class="calendar-band horizontal-band" style="left:'+left+'%;width:'+width+'%;top:'+(j*100/subjects.length)+'%;height:'+(100/subjects.length)+'%;background:'+subjectColor(subject)+'" title="'+esc(k+' '+subject+' '+(s.note||'メモなし')+(s.corrected?'（修正）':''))+'"></div>'));
   }
   content.innerHTML='<div class="dashboard-day-track dashboard-single-day">'+bands.join('')+'</div><div class="calendar-axis"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div><div class="note" style="margin-top:8px">'+k+' · '+fmtMin(secsDay(k)/60)+' · '+sessionRangesForDay(k).length+'件の学習セッション</div>';
  }
