@@ -90,10 +90,7 @@ GitHub Pagesではリポジトリ直下の index.html から起動します。�
 2. 管理できる端末でSupabase CLIを用意し、`supabase gen signing-key --algorithm ES256` でES256署名鍵を生成します。秘密鍵JWKはリポジトリ外の安全な場所に保存します。
 3. Supabase Dashboardの **Authentication → JWT Signing Keys** で新しい署名鍵を追加し、生成したJWKをインポートします。表示された `kid` を控え、**Rotate key** で有効化します。
 4. `supabase/functions/username-auth/index.ts` をEdge Function `username-auth` としてデプロイします。例：`supabase functions deploy username-auth --project-ref yibfbtfmzhmfkdmnstoi`
-5. Edge Function Secretsに以下を登録します。
-   - `SUPABASE_URL`
-   - `SUPABASE_PUBLISHABLE_KEY`
-   - `SUPABASE_SECRET_KEY`
+5. Edge Function Secretsに以下を登録します。Supabaseが自動提供するProject URL・Publishable key・Secret keyはコード側で環境変数から取得するため、手動登録しません。
    - `JWT_KEY_ID`（登録した署名鍵のkid）
    - `JWT_PRIVATE_JWK`（秘密鍵JWKのJSON全文。GitHubには絶対に置かない）
 6. `supabase/config.toml` の設定を反映します。未ログイン状態の登録・ログインを受け付けるため、この関数のJWT事前検証は無効にします。関数内でPublishable key照合と入力検証を実施します。
