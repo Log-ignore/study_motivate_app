@@ -58,7 +58,7 @@ GitHub Pagesではリポジトリ直下の index.html から起動します。�
 - Phase 1：ローカルでの学習記録、連続記録、教材・ページ進捗、履歴、年間カレンダーを実装。
 - Phase 2：学習タスク、目標、教科別・教材別分析を実装。
 - Phase 3：Supabaseを用いた認証・フレンド・共有・グループ・ランキング・リアクションを実装。
-- Phase 4：基本的なマイルストーン表示を実装。通知・月間レポートなどは未実装。
+- Phase 4：通知予約、プッシュ通知、ホワイトボード、お知らせ、管理者向け分析、グループ交流機能を実装。
 
 ## ファイル構成
 
@@ -255,3 +255,9 @@ GitHub Pagesではリポジトリ直下の index.html から起動します。�
 - 管理者向けページ分析（ユニーク訪問者、ページビュー、新規登録、前月同日比、直近30日アクティブ率）を追加。
 - 月間カレンダーのマス縮小、チャット表示領域拡大、共有タイマー縮小、タスク名と教科の横並び、レスポンシブ調整、ゲスト登録案内を追加。
 - 新SQL `supabase/social_notices_analytics_images_migration.sql` と username-auth Edge Function の再Deployが必要。
+
+
+## 1.3.1 修正
+- グループ画像添付用Storageポリシーのファイル名判定を明示化しました。1.3.0のSQLをすでに実行済みの場合も、[social_notices_analytics_images_migration.sql](supabase/social_notices_analytics_images_migration.sql) をSQL Editorで再実行してください（既存データを削除する処理はありません）。
+- ログイン時の訪問計測の二重加算を修正しました。
+- アプリ本体の更新後、ブラウザを再読み込みしてください。
