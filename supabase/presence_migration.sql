@@ -14,7 +14,7 @@ create or replace function public.touch_user_presence()
 returns void
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 declare
   v_user_id uuid := auth.uid();
@@ -35,7 +35,7 @@ create or replace function public.clear_user_presence()
 returns void
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 declare
   v_user_id uuid := auth.uid();
@@ -52,7 +52,7 @@ returns table(user_id uuid, is_online boolean)
 language sql
 stable
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $$
   select p.user_id, (p.last_seen_at >= now() - interval '120 seconds') as is_online
   from public.user_presence p
