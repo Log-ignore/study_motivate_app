@@ -67,6 +67,25 @@ BEGIN
 END;
 $$;
 
+-- 古いタブや旧バージョンから直接UPSERTされた場合も、既存データを丸ごと上書きしない。
+CREATE OR REPLACE FUNCTION public.guard_group_whiteboard_merge()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = public
+AS $
+BEGIN
+  NEW.board_data := public.merge_whiteboard_jsonb(OLD.board_data, NEW.board_data);
+  RETURN NEW;
+END;
+$;
+
+DROP TRIGGER IF EXISTS group_whiteboards_merge_before_update ON public.group_whiteboards;
+CREATE TRIGGER group_whiteboards_merge_before_update
+BEFORE UPDATE OF board_data ON public.group_whiteboards
+FOR EACH ROW
+EXECUTE FUNCTION public.guard_group_whiteboard_merge();
+
 CREATE OR REPLACE FUNCTION public.merge_group_whiteboard(
   p_group_id uuid,
   p_board_data jsonb,
