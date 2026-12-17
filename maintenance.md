@@ -137,6 +137,7 @@
 
 ### 既存機能の確認
 - グループ画像：private Storage、5MB上限、JPEG/PNG/WebP/GIF限定、グループメンバー読取、短期署名URL、送信失敗時の画像削除を確認。
+- 署名URLはSupabaseの `signedURL`／`signedUrl` の両形式と、絶対URL／相対パスを処理する。絶対URL判定の正規表現をNode.jsで個別検証済み。
 - お知らせ：全体告知とユーザー個別通知を分離し、未ログイン時は全体告知のみ取得。既読情報はログイン時DB、ゲスト時localStorage。
 - 報告返信：管理者step-up認証を要求し、返信を報告者本人の `app_notices` へ登録するRPCをservice_role経由で呼ぶ。
 - アナリティクス：訪問者IDはブラウザ内ランダムUUIDをEdge FunctionでSHA-256化。IPはレート制限用にのみ利用し、訪問テーブルには保存しない。管理者分析RPCはservice_role専用。
