@@ -93,3 +93,15 @@
 - 学習データ全体のクラウドバックアップ／復元は引き続き設定画面から手動実行。自動同期の対象はフレンド・グループ向けの学習時間集計であり、教材・メモ等の個人データは自動アップロードしない。
 - 今回はHTML/ドキュメントのみ。Supabase SQL・Edge Functionの追加変更や再Deployは不要。
 - 静的確認：JavaScript構文OK、HTML内ID重複なし、静的なDOM参照の未定義IDなし。ログイン・実機での同期完了はブラウザから要確認。
+
+
+## 管理者タブ・登録時Push購読・自動通知（2026-12-17 / v1.2.2）
+- 管理者専用ナビゲーション `adminNav` と `page-admin` を追加。`admin_status` のサーバー応答で管理者と確認できた場合のみ表示し、`showPage('admin')` 側でも非管理者の遷移を拒否する。既存の `adminPanel` を設定ページから移動し、アカウント管理・報告一覧・手動Push送信をまとめる。
+- 新規登録フォームに `signupEnablePush` を追加。選択時は登録ボタンのユーザー操作中に `Notification.requestPermission()` を要求し、アカウント登録成功後にService Worker Push購読を登録する。通知許可拒否や購読失敗でアカウント登録自体を取り消さない。
+- `enablePushNotifications(requestPermission=true)` とし、登録時は許可取得済み状態で呼び出す。既存ユーザー向け設定タブの手動有効化・解除UIは維持。
+- カウントダウンタイマーは残り5分、1分、終了を一度ずつ `timer_event` としてEdge Functionへ送る。通知済み状態はタイマーセッション中に保持し、モード変更・リセット・新規計測時に初期化。Push購読がなければ許可済みService Workerのローカル通知へフォールバック。
+- `timer_event` はログインJWTを検証し、対象ユーザー自身の `push_subscriptions` にのみ送信。イベント名は許可リストで固定し、クライアント任意の通知本文を受け付けない。タイマーはクライアント実行のため、ページ/ブラウザを完全終了した状態での発火は保証しない。
+- `automation_broadcast` は `PUSH_AUTOMATION_SECRET` ヘッダー一致時のみ実行し、Web Push購読者全員へ送信。通常の利用者JWTだけでは呼び出せない。
+- `.github/workflows/push-update-notifications.yml` は `app-status.json` の変更を監視。メンテナンス開始、メンテナンス終了、バージョン変更時にEdge Functionへ通知を依頼する。GitHub Actions Secret `PUSH_AUTOMATION_SECRET` とSupabase Edge Function Secret `PUSH_AUTOMATION_SECRET` の一致が必要。
+- 今回のSupabase変更は既存 `push_subscriptions` テーブルを利用するためSQL追加なし。`push-notifications` Edge Functionの再DeployとSecret追加が必要。
+- アップデート中通知の運用：作業開始時に `app-status.json` の `maintenance:true` をコミット。作業完了時に `maintenance:false` と新バージョンをコミット。開始・完了の各状態遷移を自動通知する。
