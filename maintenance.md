@@ -46,7 +46,7 @@
 
 
 ## グループチャット・共有タイマー・プロフィール・管理者再認証（2026-12-17）
-- `supabase/group_chat_timer_profile_migration.sql` をSupabase SQL Editorで一度実行する。グループチャット、共有タイマー、プロフィール閲覧RPCを作成する。
+- `supabase/group_chat_timer_profile_migration.sql` をSupabase SQL Editorで一度実行する。グループチャット、共有タイマー、プロフィール閲覧RPCを作成する。共有上書き列・RPC・ランキング関数も冪等に含めているため、先行の `group_share_controls_migration.sql` が未実行でもこの移行で補完される。
 - `group_messages` はグループメンバーのみSELECT/INSERT可能。送信者IDはログインユーザーと一致する必要があり、メッセージは2000文字以内。表示時はHTMLエスケープする。
 - `group_shared_timers` はグループごとに1行。状態遷移は `update_group_shared_timer` RPC内で行ロック（SELECT FOR UPDATE）して処理し、複数メンバーの同時操作による経過時間の上書きを防ぐ。クライアントからの直接INSERT/UPDATE権限は付与しない。画面は5秒ごとにサーバー状態を取得し、表示は毎秒更新する。
 - グループ詳細ページにチャットと共有タイマーを配置。グループ画面を離れたらポーリング用intervalを解除し、画面滞在中だけ更新する。
