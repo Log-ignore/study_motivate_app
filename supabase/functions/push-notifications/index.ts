@@ -79,6 +79,44 @@ if(b.action==="scheduled_create"){const actor=await verifyAdmin(req,b.admin_pass
 if(b.action==="scheduled_list"){await verifyAdmin(req,b.admin_password_token);const {data:rows,error}=await db.from("scheduled_push_notifications").select("id,title,body,url,scheduled_at,status,attempts,last_error,created_at").order("scheduled_at",{ascending:false}).limit(100);if(error)throw error;return out({notifications:rows||[]})}
 if(b.action==="scheduled_cancel"){await verifyAdmin(req,b.admin_password_token);const id=String(b.id||"");if(!/^[0-9a-f-]{36}$/i.test(id))return bad("予約IDが不正です。");const {data:rows,error}=await db.from("scheduled_push_notifications").update({status:"cancelled",updated_at:new Date().toISOString()}).eq("id",id).eq("status","scheduled").select("id");if(error)throw error;if(!rows?.length)return bad("予約が見つからないか、すでに送信処理が始まっています。",409);return out({ok:true})}
 if(b.action==="dispatch_scheduled"){const expected=Deno.env.get("PUSH_CRON_SECRET")||"",given=req.headers.get("x-cron-secret")||"";if(!expected||given!==expected)return bad("予約通知実行の認証に失敗しました。",401);if(!VAPID_PUBLIC_KEY||!VAPID_PRIVATE_KEY)return bad("VAPID鍵が未設定です。",503);webpush.setVapidDetails(VAPID_SUBJECT,VAPID_PUBLIC_KEY,VAPID_PRIVATE_KEY);const {data:due,error}=await db.rpc("claim_due_scheduled_push_notifications");if(error)throw error;let processed=0,sent=0,failed=0,expired:string[]=[];for(const item of due||[]){processed++;let ok=true,errors:string[]=[];const {data:rows,error:se}=await db.from("push_subscriptions").select("endpoint,subscription");if(se){ok=false;errors.push(se.message)}else{for(let i=0;i<(rows||[]).length;i+=25){const batch=rows!.slice(i,i+25);await Promise.all(batch.map(async row=>{try{await webpush.sendNotification(row.subscription,JSON.stringify({title:item.title,body:item.body,url:item.url||"./",tag:"study-motivate-scheduled-"+item.id}));sent++}catch(e:any){failed++;ok=false;errors.push(String(e?.message||"Push送信失敗").slice(0,120));if(e?.statusCode===404||e?.statusCode===410)expired.push(row.endpoint)}}))}}if(expired.length){await db.from("push_subscriptions").delete().in("endpoint",expired);expired=[]}const {error:ce}=await db.rpc("complete_scheduled_push_notification",{p_id:item.id,p_success:ok,p_error:errors.slice(0,3).join("; ")});if(ce)console.error("scheduled notification completion",item.id,ce);const {error:ne}=await db.from("app_notices").insert({user_id:null,title:item.title,body:item.body,notice_type:"announcement"});if(ne)console.error("scheduled push notice save failed",item.id,ne)}return out({ok:true,processed,sent,failed})}
+if(b.action==="test_reminder_schedule"){
+const actor=await verifyUser(req),testId=String(b.test_id||""),enabled=b.enabled!==false;
+if(!testId||testId.length>80)return bad("テストIDが不正です。");
+if(!enabled){const {error}=await db.from("test_push_reminders").delete().eq("user_id",actor.id).eq("test_id",testId);if(error)throw error;return out({ok:true,enabled:false})}
+const testName=String(b.test_name||"").trim(),testDate=String(b.test_date||"");
+const validDate=/^\d{4}-\d{2}-\d{2}$/.test(testDate)&&!Number.isNaN(Date.parse(testDate+"T00:00:00Z"));
+const todayJst=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Tokyo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+if(!testName||testName.length>100||!validDate||testDate<todayJst)return bad("テスト名または実施日を確認してください。");
+const {error}=await db.from("test_push_reminders").upsert({user_id:actor.id,test_id:testId,test_name:testName,test_date:testDate,updated_at:new Date().toISOString()},{onConflict:"user_id,test_id"});
+if(error)throw error;
+return out({ok:true,enabled:true});
+}
+if(b.action==="dispatch_test_reminders"){
+const expected=Deno.env.get("PUSH_CRON_SECRET")||"",given=req.headers.get("x-cron-secret")||"";
+if(!expected||given!==expected)return bad("テスト通知の実行認証に失敗しました。",401);
+if(!VAPID_PUBLIC_KEY||!VAPID_PRIVATE_KEY)return bad("VAPID鍵が未設定です。",503);
+const todayJst=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Tokyo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+const {error:cleanupError}=await db.from("test_push_reminders").delete().lt("test_date",todayJst);
+if(cleanupError)throw cleanupError;
+const {data:plans,error}=await db.from("test_push_reminders").select("user_id,test_id,test_name,test_date").gte("test_date",todayJst);
+if(error)throw error;
+webpush.setVapidDetails(VAPID_SUBJECT,VAPID_PRIVATE_KEY?VAPID_PRIVATE_KEY:"",VAPID_PRIVATE_KEY);
+let sent=0,failed=0,skipped=0,expired:string[]=[];
+for(const plan of plans||[]){
+const {data:subs,error:subError}=await db.from("push_subscriptions").select("endpoint,subscription").eq("user_id",plan.user_id);
+if(subError)throw subError;
+if(!subs?.length){skipped++;continue}
+const {error:claimError}=await db.from("test_push_reminder_events").insert({user_id:plan.user_id,test_id:plan.test_id,reminder_date:todayJst});
+if(claimError?.code==="23505"){skipped++;continue}
+if(claimError)throw claimError;
+const days=Math.max(0,Math.round((Date.parse(plan.test_date+"T00:00:00Z")-Date.parse(todayJst+"T00:00:00Z"))/86400000));
+const title=days===0?"テスト当日":"テストまであと"+days+"日";
+const body=days===0?plan.test_name+"のテスト当日です。落ち着いて取り組みましょう。":plan.test_name+"まであと"+days+"日です。今日の学習を進めましょう。";
+for(const row of subs){try{await webpush.sendNotification(row.subscription,JSON.stringify({title,body,url:"./",tag:"study-motivate-test-"+plan.test_id+"-"+todayJst}));sent++}catch(e:any){failed++;if(e?.statusCode===404||e?.statusCode===410)expired.push(row.endpoint)}}
+}
+if(expired.length){const {error}=await db.from("push_subscriptions").delete().in("endpoint",expired);if(error)console.error("expired test reminder cleanup",error)}
+return out({ok:true,scheduled:(plans||[]).length,sent,failed,skipped,removed:expired.length},failed?503:200);
+}
 if(b.action==="timer_event"){const u=await verifyUser(req),event=String(b.event||"");const messages:any={five_minutes:{title:"学習タイマー",body:"設定時間の残り5分です。"},one_minute:{title:"学習タイマー",body:"設定時間の残り1分です。"},complete:{title:"学習タイマー終了",body:"設定した学習時間が終了しました。"},streak_risk:{title:"連続記録を守りましょう",body:"今日はまだ30分の学習に達していません。少しだけでも学習を進めてみましょう。"}};const milestone=event.match(/^milestone_(\d{2,4})$/);if(milestone&&Number(milestone[1])>=30&&Number(milestone[1])<=1440&&Number(milestone[1])%30===0)messages[event]={title:"学習の節目を達成",body:milestone[1]+"分の学習を達成しました。この調子で続けましょう。"};if(!messages[event])return bad("通知イベントが不正です。");if(!VAPID_PUBLIC_KEY||!VAPID_PRIVATE_KEY)return bad("VAPID鍵が未設定です。",503);const {data:rows,error}=await db.from("push_subscriptions").select("endpoint,subscription").eq("user_id",u.id);if(error)throw error;webpush.setVapidDetails(VAPID_SUBJECT,VAPID_PUBLIC_KEY,VAPID_PRIVATE_KEY);let sent=0,failed=0,expired:string[]=[];for(const row of rows||[]){try{await webpush.sendNotification(row.subscription,JSON.stringify({...messages[event],url:"./",tag:"study-motivate-timer-"+event+"-"+crypto.randomUUID()}));sent++}catch(e:any){failed++;if(e?.statusCode===404||e?.statusCode===410)expired.push(row.endpoint)}}if(expired.length)await db.from("push_subscriptions").delete().in("endpoint",expired);return out({ok:true,sent,failed,...messages[event]})}
 if(b.action==="friend_study_event"){
 const actor=await verifyUser(req),secondsToday=Number(b.seconds_today);
