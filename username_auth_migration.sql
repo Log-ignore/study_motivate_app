@@ -16,6 +16,20 @@ alter table public.group_members drop constraint if exists group_members_user_id
 drop trigger if exists on_auth_user_created_study_motivate on auth.users; drop trigger if exists on_app_user_created_study_motivate on public.app_users;
 create or replace function public.create_profile_for_app_user() returns trigger language plpgsql security definer set search_path='' as $fn$ begin insert into public.profiles(id,username,display_name) values(new.id,new.username,new.display_name) on conflict(id) do nothing; return new; end; $fn$;
 create trigger on_app_user_created_study_motivate after insert on public.app_users for each row execute procedure public.create_profile_for_app_user();
+-- プロフィール画面でユーザー名が変更された場合、ログイン名も同じ値へ同期する。
+create or replace function public.sync_app_username_from_profile() returns trigger
+language plpgsql security definer set search_path='' as $fn$
+begin
+  if new.username is distinct from old.username then
+    update public.app_users set username=new.username where id=new.id;
+  end if;
+  return new;
+end;
+$fn$;
+drop trigger if exists sync_app_username_from_profile_trigger on public.profiles;
+create trigger sync_app_username_from_profile_trigger before update of username on public.profiles
+for each row execute procedure public.sync_app_username_from_profile();
+
 alter table public.app_users enable row level security; alter table public.auth_sessions enable row level security; alter table public.auth_login_attempts enable row level security;
 revoke all on public.app_users,public.auth_sessions,public.auth_login_attempts from anon,authenticated,public; grant all on public.app_users,public.auth_sessions,public.auth_login_attempts to service_role;
 create or replace function public.consume_username_auth_attempt(p_bucket_key text,p_limit integer default 8,p_window_seconds integer default 900) returns boolean language plpgsql security definer set search_path='' as $fn$ declare current_row public.auth_login_attempts%rowtype; begin if p_bucket_key !~ '^[a-f0-9]{64}$' or p_limit<1 or p_limit>20 or p_window_seconds<60 or p_window_seconds>3600 then raise exception 'invalid rate limit arguments'; end if; insert into public.auth_login_attempts(bucket_key,window_started_at,attempts) values(p_bucket_key,now(),1) on conflict(bucket_key) do update set window_started_at=case when public.auth_login_attempts.window_started_at<now()-make_interval(secs=>p_window_seconds) then now() else public.auth_login_attempts.window_started_at end,attempts=case when public.auth_login_attempts.window_started_at<now()-make_interval(secs=>p_window_seconds) then 1 else public.auth_login_attempts.attempts+1 end returning * into current_row; return current_row.attempts<=p_limit; end; $fn$;
