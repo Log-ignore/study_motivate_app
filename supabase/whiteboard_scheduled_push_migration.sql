@@ -71,6 +71,13 @@ drop policy if exists group_whiteboards_member_insert on public.group_whiteboard
 create policy group_whiteboards_member_insert on public.group_whiteboards for insert to authenticated with check(public.is_group_member(auth.uid(),group_id) and updated_by=auth.uid());
 drop policy if exists group_whiteboards_member_update on public.group_whiteboards;
 create policy group_whiteboards_member_update on public.group_whiteboards for update to authenticated using(public.is_group_member(auth.uid(),group_id)) with check(public.is_group_member(auth.uid(),group_id) and updated_by=auth.uid());
+create or replace function public.touch_group_whiteboard_updated_at()
+returns trigger language plpgsql set search_path = ''
+as $fn$ begin new.updated_at=now(); return new; end; $fn$;
+drop trigger if exists group_whiteboards_touch_updated_at on public.group_whiteboards;
+create trigger group_whiteboards_touch_updated_at before update on public.group_whiteboards
+for each row execute function public.touch_group_whiteboard_updated_at();
+
 
 create extension if not exists supabase_vault with schema vault;
 create extension if not exists pg_cron;
@@ -78,7 +85,7 @@ create extension if not exists pg_net with schema extensions;
 do $$
 begin
   if not exists(select 1 from vault.secrets where name='study_motivate_push_cron_secret') then
-    perform vault.create_secret(encode(gen_random_bytes(32),'hex'),'study_motivate_push_cron_secret','Authenticates scheduled Study Motivate push dispatch');
+    perform vault.create_secret(replace(gen_random_uuid()::text,'-','') || replace(gen_random_uuid()::text,'-',''),'study_motivate_push_cron_secret','Authenticates scheduled Study Motivate push dispatch');
   end if;
 end $$;
 
