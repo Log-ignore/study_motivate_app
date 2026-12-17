@@ -1,5 +1,5 @@
 'use strict';
-const CACHE_NAME='study-motivate-shell-v1.9.5';
+const CACHE_NAME='study-motivate-shell-v1.9.6';
 self.addEventListener('install',event=>{event.waitUntil((async()=>{const cache=await caches.open(CACHE_NAME);try{await cache.add(new URL('./',self.registration.scope).href)}catch(e){}try{await cache.add(new URL('./fa/favion_new.png',self.registration.scope).href)}catch(e){}await self.skipWaiting()})())});
 self.addEventListener('activate',event=>{event.waitUntil((async()=>{for(const key of await caches.keys())if(key.startsWith('study-motivate-')&&key!==CACHE_NAME)await caches.delete(key);await self.clients.claim()})())});
 self.addEventListener('fetch',event=>{const req=event.request,url=new URL(req.url);if(req.method!=='GET'||url.origin!==self.location.origin)return;if(url.pathname.endsWith('/app-status.json')){event.respondWith(fetch(req,{cache:'no-store'}));return}if(req.mode==='navigate'){event.respondWith((async()=>{try{const res=await fetch(req);if(res.ok){const c=await caches.open(CACHE_NAME);c.put(req,res.clone())}return res}catch(e){return (await caches.match(req))||(await caches.match(new URL('./',self.registration.scope).href))}})());return}event.respondWith((async()=>{try{const res=await fetch(req);if(res.ok){const c=await caches.open(CACHE_NAME);c.put(req,res.clone())}return res}catch(e){return await caches.match(req)}})())});
