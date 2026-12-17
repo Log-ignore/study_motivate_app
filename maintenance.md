@@ -215,3 +215,13 @@
 - Supabase SQL Editorで `supabase/chat_reads_notices_migration.sql` を一度実行。
 - Supabase Edge Function `username-auth` と `push-notifications` を最新版へ再Deployする。既存の環境変数・JWT設定は変更不要。
 - Supabase実環境でのRLS、既読反映、通知配信、複数端末表示は未検証。適用後の実機確認が必要。
+
+
+## PageSpeed Insights対応（2026-12-17）
+- `index.html` の「その他の機能」を折りたたみ式から通常表示へ変更。モバイルでもナビゲーション内に常時表示する。
+- 見出し構造を整理し、ページ内セクション見出しのh3をh2へ変更。ページタイトルh1の直後に見出しレベルの飛び越しがないようにする。
+- ラベル、注釈、日付・状態表示のコントラストをライト／ダーク両テーマで改善。
+- `meta description` を追加。
+- お知らせと既読情報の取得をPromise.allで並列化。逐次待機を解消し、表示までのネットワーク待ち時間を短縮。
+- 強制リフローの指摘について、現行コードには `offsetWidth` / `offsetHeight` の参照はなく、該当する同期レイアウト計測を追加しない。描画サイズ取得はホワイトボードのリサイズ・ポインター座標処理に限定。
+- CSPは単一HTML内のインラインJavaScript/CSSを維持するため`unsafe-inline`が残る。GitHub Pagesでは任意のHTTPレスポンスヘッダーを設定できず、meta CSPでは`frame-ancestors`等を適用できない。HSTS、COOP、X-Frame-Options等のHTTPヘッダー強化は、Cloudflare等のヘッダー設定可能な配信基盤へ移行しない限り実施不可。CSPの`unsafe-inline`除去はスクリプト・スタイルの外部化またはhash/nonce設計が必要であり、今回の単一HTML構成を壊す変更は行わない。
