@@ -2,6 +2,20 @@
 -- Supabase SQL Editorで全文を一度実行してください。再実行可能です。
 begin;
 
+create table if not exists public.admin_audit_logs(
+ id uuid primary key default gen_random_uuid(),
+ actor_user_id uuid not null references public.app_users(id) on delete restrict,
+ target_user_id uuid not null references public.app_users(id) on delete restrict,
+ action text not null,
+ created_at timestamptz not null default now()
+);
+alter table public.admin_audit_logs enable row level security;
+revoke all on public.admin_audit_logs from public,anon,authenticated;
+grant all on public.admin_audit_logs to service_role;
+alter table public.admin_audit_logs drop constraint if exists admin_audit_logs_action_check;
+alter table public.admin_audit_logs add constraint admin_audit_logs_action_check
+ check(action in ('password_reset','account_disabled','account_enabled','report_reply','notice_published'));
+
 create table if not exists public.admin_reports(
  id uuid primary key default gen_random_uuid(),
  reporter_id uuid not null references public.app_users(id) on delete restrict,
