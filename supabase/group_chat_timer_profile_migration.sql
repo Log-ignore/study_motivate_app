@@ -42,7 +42,7 @@ create table if not exists public.group_shared_timers (
 );
 alter table public.group_shared_timers enable row level security;
 revoke all on public.group_shared_timers from public, anon;
-grant select, insert, update on public.group_shared_timers to authenticated;
+grant select on public.group_shared_timers to authenticated;
 
 drop policy if exists group_shared_timers_member_read on public.group_shared_timers;
 create policy group_shared_timers_member_read on public.group_shared_timers
@@ -50,15 +50,66 @@ create policy group_shared_timers_member_read on public.group_shared_timers
   using (public.is_group_member(auth.uid(), group_id));
 
 drop policy if exists group_shared_timers_member_insert on public.group_shared_timers;
-create policy group_shared_timers_member_insert on public.group_shared_timers
-  for insert to authenticated
-  with check (public.is_group_member(auth.uid(), group_id) and updated_by=auth.uid());
-
 drop policy if exists group_shared_timers_member_update on public.group_shared_timers;
-create policy group_shared_timers_member_update on public.group_shared_timers
-  for update to authenticated
-  using (public.is_group_member(auth.uid(), group_id))
-  with check (public.is_group_member(auth.uid(), group_id) and updated_by=auth.uid());
+
+create or replace function public.update_group_shared_timer(
+  p_group_id uuid,
+  p_action text,
+  p_subject text default null
+)
+returns public.group_shared_timers
+language plpgsql
+security definer
+set search_path = ''
+as $fn$
+declare
+  v_timer public.group_shared_timers%rowtype;
+  v_subject text;
+begin
+  if auth.uid() is null or not public.is_group_member(auth.uid(),p_group_id) then
+    raise exception 'グループ参加者のみ操作できます';
+  end if;
+  if p_action not in ('start','pause','reset') then
+    raise exception 'タイマー操作が不正です';
+  end if;
+  v_subject := coalesce(nullif(btrim(p_subject),''),'自由学習');
+  if char_length(v_subject)>40 then raise exception '学習内容は40文字以内です'; end if;
+
+  insert into public.group_shared_timers(group_id,status,subject,elapsed_seconds,updated_by)
+  values(p_group_id,'stopped',v_subject,0,auth.uid())
+  on conflict(group_id) do nothing;
+
+  select * into v_timer
+  from public.group_shared_timers
+  where group_id=p_group_id
+  for update;
+
+  if p_action='start' then
+    if v_timer.status<>'running' then
+      update public.group_shared_timers
+      set status='running',started_at=now(),subject=v_subject,updated_by=auth.uid(),updated_at=now()
+      where group_id=p_group_id returning * into v_timer;
+    end if;
+  elsif p_action='pause' then
+    if v_timer.status='running' then
+      update public.group_shared_timers
+      set status='paused',
+          elapsed_seconds=least(604800,elapsed_seconds+greatest(0,floor(extract(epoch from (now()-started_at)))::integer)),
+          started_at=null,updated_by=auth.uid(),updated_at=now()
+      where group_id=p_group_id returning * into v_timer;
+    end if;
+  else
+    update public.group_shared_timers
+    set status='stopped',started_at=null,elapsed_seconds=0,subject=v_subject,
+        updated_by=auth.uid(),updated_at=now()
+    where group_id=p_group_id returning * into v_timer;
+  end if;
+  return v_timer;
+end;
+$fn$;
+
+revoke all on function public.update_group_shared_timer(uuid,text,text) from public,anon;
+grant execute on function public.update_group_shared_timer(uuid,text,text) to authenticated;
 
 create or replace function public.get_public_profile(p_user_id uuid)
 returns jsonb
