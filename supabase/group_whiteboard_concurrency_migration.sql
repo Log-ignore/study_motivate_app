@@ -14,6 +14,10 @@ DECLARE
   merged_notes jsonb;
   merged_strokes jsonb;
 BEGIN
+  IF COALESCE(a->>'schemaVersion','') <> '2' THEN
+    RETURN jsonb_set(COALESCE(b,'{}'::jsonb),'{schemaVersion}','2'::jsonb,true);
+  END IF;
+
   reset_revision := GREATEST(COALESCE(NULLIF(a->>'resetUpdatedAt','')::numeric,0),COALESCE(NULLIF(b->>'resetUpdatedAt','')::numeric,0));
   IF COALESCE(NULLIF(a->>'resetUpdatedAt','')::numeric,0) >= COALESCE(NULLIF(b->>'resetUpdatedAt','')::numeric,0) THEN
     reset_time := COALESCE(NULLIF(a->>'resetAt','')::numeric,0);
