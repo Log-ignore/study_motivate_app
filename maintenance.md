@@ -221,3 +221,11 @@
 - メンテナンス開始・終了の通知、管理者による手動一斉通知、タイマー・テスト・グループ等の個別通知は変更せず維持。
 - 今回の変更では現在の `version=1.9.5` と `push_release_version=""` を設定。バージョン番号を変更していないため、今回の設定変更自体ではリリースPush通知は送信されない。
 - Supabase SQL・Edge Function・Secretの変更や再Deployは不要。GitHub Actionsの既存 `PUSH_AUTOMATION_SECRET` を再利用。
+
+
+## 学習カレンダーの日付入力のアクセシビリティ改善（v1.9.6 / 2026-12-18）
+- PageSpeed Insightsで指摘された `#dashboardCalendarDate` に `aria-label="学習カレンダーの日付を選択"` を追加。表示レイアウトを変えず、支援技術が入力目的を識別できるようにした。
+- アプリバージョンとService Workerキャッシュを1.9.6へ更新。
+- `app-status.json` の `push_release_version` は空欄を維持。小規模なアクセシビリティ修正のためアップデートPush通知は送信対象外。
+- ガイド本文に当該UIの説明はなく、古い操作説明もないため変更不要。
+- 静的確認：対象IDのinputにaria-labelが一つだけ存在すること、バージョン表記の整合、Service Workerキャッシュ名を確認。PageSpeed Insightsの再計測は未実施。
