@@ -117,6 +117,42 @@ for(const row of subs){try{await webpush.sendNotification(row.subscription,JSON.
 if(expired.length){const {error}=await db.from("push_subscriptions").delete().in("endpoint",expired);if(error)console.error("expired test reminder cleanup",error)}
 return out({ok:true,scheduled:(plans||[]).length,sent,failed,skipped,removed:expired.length},failed?503:200);
 }
+if(b.action==="group_action_event"){
+const actor=await verifyUser(req),requestId=String(b.request_id||""),stage=String(b.stage||"");
+if(!/^[0-9a-f-]{36}$/i.test(requestId)||!["created","response"].includes(stage))return bad("グループ通知の指定が不正です。");
+const {data:request,error:requestError}=await db.from("group_action_requests").select("id,group_id,action_type,requester_id,recipient_id,status").eq("id",requestId).maybeSingle();
+if(requestError)throw requestError;
+if(!request)return bad("グループ申請が見つかりません。",404);
+let targetId:string;
+if(stage==="created"){
+ if(request.requester_id!==actor.id||request.status!=="pending")return bad("通知を送信する権限がありません。",403);
+ targetId=request.recipient_id;
+}else{
+ if(request.recipient_id!==actor.id||request.status==="pending")return bad("通知を送信する権限がありません。",403);
+ targetId=request.requester_id;
+}
+const {error:claimError}=await db.from("group_action_push_events").insert({request_id:requestId,stage});
+if(claimError){if(claimError.code==="23505")return out({ok:true,duplicate:true,sent:0});throw claimError;}
+const [{data:group,error:groupError},{data:profile,error:profileError},{data:subscriptions,error:subscriptionError}]=await Promise.all([
+ db.from("study_groups").select("name").eq("id",request.group_id).maybeSingle(),
+ db.from("profiles").select("display_name,username").eq("id",actor.id).maybeSingle(),
+ db.from("push_subscriptions").select("endpoint,subscription").eq("user_id",targetId)
+]);
+if(groupError)throw groupError;if(profileError)throw profileError;if(subscriptionError)throw subscriptionError;
+if(!subscriptions?.length)return out({ok:true,sent:0});
+if(!VAPID_PUBLIC_KEY||!VAPID_PRIVATE_KEY)return bad("VAPID鍵が未設定です。",503);
+const groupName=String(group?.name||"グループ"),actorName=String(profile?.display_name||profile?.username||"メンバー");
+let title="",body="";
+if(stage==="created"&&request.action_type==="invite"){title="グループへの招待";body=actorName+"さんから「"+groupName+"」に招待されました。"}
+else if(stage==="created"&&request.action_type==="exit"){title="グループ退出の承認依頼";body=actorName+"さんから「"+groupName+"」の退出申請が届きました。"}
+else if(stage==="response"&&request.action_type==="invite"){title="グループ招待の回答";body=actorName+"さんが「"+groupName+"」への招待を"+(request.status==="accepted"?"承認しました。":"辞退しました。")}
+else{title="グループ退出申請の回答";body=actorName+"さんが「"+groupName+"」からの退出申請を"+(request.status==="accepted"?"承認しました。":"却下しました。")}
+webpush.setVapidDetails(VAPID_SUBJECT,VAPID_PUBLIC_KEY,VAPID_PRIVATE_KEY);
+let sent=0,failed=0,expired:string[]=[];
+for(const row of subscriptions){try{await webpush.sendNotification(row.subscription,JSON.stringify({title,body,url:"./",tag:"study-motivate-group-action-"+requestId+"-"+stage}));sent++}catch(e:any){failed++;if(e?.statusCode===404||e?.statusCode===410)expired.push(row.endpoint)}}
+if(expired.length)await db.from("push_subscriptions").delete().in("endpoint",expired);
+return out({ok:true,sent,failed});
+}
 if(b.action==="timer_event"){const u=await verifyUser(req),event=String(b.event||"");const messages:any={five_minutes:{title:"学習タイマー",body:"設定時間の残り5分です。"},one_minute:{title:"学習タイマー",body:"設定時間の残り1分です。"},complete:{title:"学習タイマー終了",body:"設定した学習時間が終了しました。"},streak_risk:{title:"連続記録を守りましょう",body:"今日はまだ30分の学習に達していません。少しだけでも学習を進めてみましょう。"}};const milestone=event.match(/^milestone_(\d{2,4})$/);if(milestone&&Number(milestone[1])>=30&&Number(milestone[1])<=1440&&Number(milestone[1])%30===0)messages[event]={title:"学習の節目を達成",body:milestone[1]+"分の学習を達成しました。この調子で続けましょう。"};if(!messages[event])return bad("通知イベントが不正です。");if(!VAPID_PUBLIC_KEY||!VAPID_PRIVATE_KEY)return bad("VAPID鍵が未設定です。",503);const {data:rows,error}=await db.from("push_subscriptions").select("endpoint,subscription").eq("user_id",u.id);if(error)throw error;webpush.setVapidDetails(VAPID_SUBJECT,VAPID_PUBLIC_KEY,VAPID_PRIVATE_KEY);let sent=0,failed=0,expired:string[]=[];for(const row of rows||[]){try{await webpush.sendNotification(row.subscription,JSON.stringify({...messages[event],url:"./",tag:"study-motivate-timer-"+event+"-"+crypto.randomUUID()}));sent++}catch(e:any){failed++;if(e?.statusCode===404||e?.statusCode===410)expired.push(row.endpoint)}}if(expired.length)await db.from("push_subscriptions").delete().in("endpoint",expired);return out({ok:true,sent,failed,...messages[event]})}
 if(b.action==="friend_study_event"){
 const actor=await verifyUser(req),secondsToday=Number(b.seconds_today);
