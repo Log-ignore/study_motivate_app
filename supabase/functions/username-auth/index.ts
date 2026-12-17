@@ -1,6 +1,6 @@
 import {createClient} from "npm:@supabase/supabase-js@2";
 import {SignJWT,importJWK} from "npm:jose@5.9.6";
-const URL=Deno.env.get("SUPABASE_URL")!,PUB=Deno.env.get("SUPABASE_PUBLISHABLE_KEY")!,SECRET=Deno.env.get("SUPABASE_SECRET_KEY")!,KID=Deno.env.get("JWT_KEY_ID")!,JWK=JSON.parse(Deno.env.get("JWT_PRIVATE_JWK")||"null");
+const URL=Deno.env.get("SUPABASE_URL")!,PUB=JSON.parse(Deno.env.get("SUPABASE_PUBLISHABLE_KEYS")||"{}").default,SECRET=JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS")||"{}").default,KID=Deno.env.get("JWT_KEY_ID")!,JWK=JSON.parse(Deno.env.get("JWT_PRIVATE_JWK")||"null");
 const db=createClient(URL,SECRET,{auth:{persistSession:false,autoRefreshToken:false}}),legacy=createClient(URL,PUB,{auth:{persistSession:false,autoRefreshToken:false}});
 const cors={"Access-Control-Allow-Origin":"https://log-ignore.github.io","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin"},enc=new TextEncoder();
 const out=(x:unknown,s=200)=>new Response(JSON.stringify(x),{status:s,headers:{...cors,"Content-Type":"application/json","Cache-Control":"no-store"}}),bad=(m:string,s=400)=>out({error:m},s);
