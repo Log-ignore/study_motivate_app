@@ -49,17 +49,24 @@ header{height:64px;background:#ffffffed;border-bottom:1px solid var(--line);disp
 @media(max-width:760px){.group-communication-layout{grid-template-columns:1fr}.group-timer-card{order:2}.group-chat-card{order:1}.group-chat-card #groupChatMessages{height:460px;min-height:300px}.guest-signup{align-items:flex-start;flex-direction:column}}
 @media(max-width:760px){.whiteboard-wrap{width:100%;height:82vh;min-height:540px}}@media(max-width:480px){.whiteboard-wrap{width:100%;height:78vh;min-height:460px}.group-chat-card #groupChatMessages{height:390px;min-height:260px}.group-chat-card .row{flex-wrap:nowrap}.group-chat-card #groupChatInput{min-width:0}.group-chat-card #groupChatAttach{padding:7px 9px}.month-heat{font-size:10px}.heatmap.month-mode{gap:3px}}
 .group-chat-card #groupChatMessages{display:flex;flex-direction:column;gap:12px;min-width:0;padding:12px}.chat-line{display:flex;flex-direction:column;width:100%;max-width:100%;min-width:0}.chat-line.mine{align-self:flex-end;align-items:flex-end}.chat-line.theirs{align-self:flex-start;align-items:flex-start}.chat-bubble{max-width:min(78%,560px);min-width:48px;padding:9px 13px;border-radius:17px;background:var(--soft);color:var(--text);white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;box-shadow:0 1px 2px #0000000a}.chat-line.mine .chat-bubble{background:#dce9ff;color:#20334f;border-bottom-right-radius:5px}.chat-line.theirs .chat-bubble{background:#f0f2f6;color:#283247;border-bottom-left-radius:5px}.chat-meta{display:flex;align-items:center;gap:7px;margin-top:3px;padding:0 4px;font-size:10px;color:var(--muted);flex-wrap:wrap}.chat-name{font-size:10px;color:var(--muted);padding:0;border:0;background:none}.chat-read{font-weight:750;color:var(--primary)}.chat-bubble .chat-attachment{max-width:min(100%,360px);max-height:280px;margin:0;border:0}.chat-bubble:has(.chat-attachment){padding:5px}.chat-line .chat-profile-name{font-size:10px} :root[data-theme="dark"] .chat-line.mine .chat-bubble{background:#314765;color:#e5efff}:root[data-theme="dark"] .chat-line.theirs .chat-bubble{background:#303a4b;color:#e4eaf4}@media(max-width:760px){.chat-bubble{max-width:85%}}
-/* 1.3.6: アクセシビリティとナビゲーション */
+/* 1.3.7: 指摘された領域のコントラスト比を改善 */
+:root{--status-text:#303f9f;--nav-text:#526078;--nav-active-text:#303f9f}
+:root[data-theme="dark"]{--status-text:#d5dcff;--nav-text:#d0d8e6;--nav-active-text:#e0e5ff}
 .label,.note,.sub,.muted,.item-meta,.online-item .meta,.group-member-meta,.online-status{color:#596579}
 .badge{background:#e5e8ff;color:#303f9f;font-weight:700}
 .pill{background:#dff2e9;color:#145c43;font-weight:700}
 .presence-online{color:#126344}
 .nav-label{color:#626d80}
+.nav button{color:var(--nav-text)}
+.nav button.active,.nav button:hover{color:var(--nav-active-text)}
+.eyebrow{color:#303f9f}
+#networkStatus{color:var(--status-text)!important}
 :root[data-theme="dark"] .label,:root[data-theme="dark"] .note,:root[data-theme="dark"] .sub,:root[data-theme="dark"] .muted,:root[data-theme="dark"] .item-meta,:root[data-theme="dark"] .online-item .meta,:root[data-theme="dark"] .group-member-meta,:root[data-theme="dark"] .online-status{color:#c0cadb}
 :root[data-theme="dark"] .badge{background:#303b63;color:#d5dcff}
 :root[data-theme="dark"] .pill{background:#214b3d;color:#b5f0d4}
 :root[data-theme="dark"] .presence-online{color:#8ce0bd}
 :root[data-theme="dark"] .nav-label{color:#aeb9cc}
+:root[data-theme="dark"] .eyebrow{color:#b9c2ff}
 </style></head>
 <body>
 <header><div class="brand">Study <span>Motivate</span></div><div class="header-right"><span class="account-identity" id="accountIdentity" aria-live="polite"></span><span id="networkStatus" class="badge" aria-live="polite">オンライン</span><span id="todayLabel"></span><time id="clockLabel" aria-label="現在時刻">00:00:00</time></div></header>
@@ -349,7 +356,7 @@ window.addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||e.altKey)retur
 window.addEventListener('resize',resizeWhiteboard);
 window.addEventListener('online',()=>{updateNetworkStatus();if(wbMode==='group'&&wbGroupId)syncGroupWhiteboard()});
 window.addEventListener('offline',()=>{updateNetworkStatus();if(wbMode==='group')setWhiteboardStatus('オフライン：編集内容は端末に一時保存されます。接続回復後に同期します。')});
-function updateNetworkStatus(){let el=$('networkStatus');if(!el)return;el.textContent=navigator.onLine?'オンライン':'オフライン';el.style.background=navigator.onLine?'var(--soft)':'#fff0e8';el.style.color=navigator.onLine?'var(--primary)':'#b65c32'}
+function updateNetworkStatus(){let el=$('networkStatus');if(!el)return;el.textContent=navigator.onLine?'オンライン':'オフライン';el.style.background=navigator.onLine?'var(--soft)':'#fff0e8';el.style.color=navigator.onLine?'var(--status-text)':'#9a3d1d'}
 
 updateNetworkStatus();loadWhiteboard('personal');
 })();
