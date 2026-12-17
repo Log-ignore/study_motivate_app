@@ -44,7 +44,7 @@
 
 ## 起動方法
 
-GitHub Pagesではリポジトリ直下の index.html から起動します。study_motivate.html も同じアプリ本体として保持しています。ローカル機能はどちらのHTMLを直接開いても利用できます。オンライン機能はHTTPSで公開したGitHub Pagesから開いてください。file:// で開いた場合、ブラウザの制約によりSupabaseへ接続できないことがあります。
+GitHub Pagesではリポジトリ直下の index.html から起動します。アプリ本体は index.html に一本化しています。オンライン機能はHTTPSで公開したGitHub Pagesから開いてください。file:// で開いた場合、ブラウザの制約によりSupabaseへ接続できないことがあります。
 
 ## 保存・プライバシー上の注意
 
@@ -62,9 +62,9 @@ GitHub Pagesではリポジトリ直下の index.html から起動します。st
 
 ## ファイル構成
 
-- index.html：GitHub Pagesのトップページ（アプリ本体）
-- study_motivate.html：アプリ本体（index.htmlと同一内容）
+- index.html：GitHub Pagesのトップページ兼アプリ本体
 - README.md：利用者向け説明
+- version.md：バージョン情報・変更履歴
 - supabase_setup.sql：Supabaseのテーブル・RLS・関数設定
 
 保守・実装上の内部情報は公開リポジトリに含めず、開発用リポジトリの maintenance.md で管理します。
@@ -95,3 +95,15 @@ GitHub Pagesではリポジトリ直下の index.html から起動します。st
 - ブロック解除、フレンド情報の手動更新に対応。
 - 学習データ全体のクラウドバックアップは手動保存・手動復元。復元時はローカルデータを置き換えます。
 - グループ内チャットや個別メッセージ機能は実装していません。
+
+
+## セキュリティ
+
+- Content Security Policy（CSP）で、スクリプト・スタイル・通信先などを制限しています。Supabase以外への外部通信は許可していません。
+- Referrer Policyを設定し、外部サイトへの遷移時に送信する参照元情報を制限しています。
+- Supabaseの公開用Publishable keyのみをブラウザで使用します。Secret key・service_role key・VAPID秘密鍵などをHTMLやGitHubに含めないでください。
+- データベース側ではRLSを有効化し、ユーザー単位のアクセス制御を行います。
+- CSPのインラインスクリプト許可は、単一HTML構成を維持するための互換設定です。CSPだけでXSSを完全に防げるわけではありません。入力値のエスケープ、SQL権限、RLS、SupabaseのAuth設定を併せて維持してください。
+- 公開前にSupabaseのSecurity Advisorを確認し、複数アカウントで他人の非公開データへアクセスできないことを検証してください。
+
+バージョン履歴は [version.md](version.md) を参照してください。
