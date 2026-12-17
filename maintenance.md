@@ -9,3 +9,17 @@
 - 管理操作は `admin_audit_logs` に記録し、パスワードやトークンは記録しない。
 - アカウント削除は関連データのcascade影響が大きいため未実装。停止／再開で対応する。
 - Edge Functionの更新後はDashboardで `username-auth` を再Deployする。Verify JWTは従来どおりOFF（関数内でJWT検証）。JWT Signing KeysのRotateや削除は不要。
+
+
+## ヒントページ・管理者報告・セキュリティ確認（2026-12-17）
+- `index.html` に「ヒント」ページを追加。基本操作、主要機能、FAQ、管理者への報告フォームを掲載。
+- 報告機能はログイン必須。`username-auth` Edge Function経由で送信し、DBの `admin_reports` に保存する。利用者は自分の報告一覧を直接読めず、管理者APIだけが一覧・状態更新できる。
+- 報告は24時間あたり5件、件名60文字、本文10〜2000文字。SQLは `supabase/admin_reports_migration.sql` を一度実行する。
+- 管理者一覧では自分自身と他の管理者の停止ボタンを表示しない。サーバー側の自己停止・管理者停止拒否も維持する。
+- `username-auth/index.ts` のJWT検証を共通化。Edge Functionは `admin_reports` テーブルへのアクセスをservice_roleで行い、ブラウザにservice_role keyを渡さない。
+- デプロイ順：`admin_reports_migration.sql` 実行後、最新版 `supabase/functions/username-auth/index.ts` をDashboardの `username-auth` に全置換してDeploy。続いてGitHub Pagesを再読み込み。
+- ログインセッションは現在localStorageに保存される。XSSが成立するとrefresh token窃取につながるため、CSP強化とHttpOnly Cookie等の方式は将来の重要課題。ただし静的GitHub PagesだけではHttpOnly Cookieを自前発行できず、認証基盤の設計変更が必要。
+- HTMLのCSPは `unsafe-inline` をscript/styleに許可している。単一HTML内のインラインコード維持のためだが、XSS耐性を弱める。nonce/hash化または外部JS/CSS分離が必要。
+- 現行の公開Publishable keyはクライアント公開前提であり秘密情報ではない。Secret/service_role keyとJWT_PRIVATE_JWKはEdge Function Secrets以外へ出さない。
+- DBの各ユーザーデータテーブルはRLSを使用。独自JWTの `sub` とPostgREST `auth.uid()` の整合は、フレンド・共有・クラウド保存の実アクセスで継続確認する。
+- 追加監査候補：ユーザー入力JSONのサイズ上限、グループ招待コード参加の濫用対策、プロフィール検索の列挙対策、報告内容の個人情報取り扱い、管理者監査ログの閲覧・保管運用。
