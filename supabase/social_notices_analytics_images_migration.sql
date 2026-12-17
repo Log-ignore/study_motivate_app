@@ -2,6 +2,10 @@
 -- Supabase SQL Editorで全文を一度実行してください。再実行可能です。
 begin;
 
+alter table public.app_users add column if not exists is_admin boolean not null default false;
+alter table public.app_users add column if not exists is_disabled boolean not null default false;
+alter table public.group_members add column if not exists share_stats_override boolean;
+
 create table if not exists public.admin_audit_logs(
  id uuid primary key default gen_random_uuid(),
  actor_user_id uuid not null references public.app_users(id) on delete restrict,
