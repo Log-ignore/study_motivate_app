@@ -74,7 +74,7 @@ header{height:64px;background:#ffffffed;border-bottom:1px solid var(--line);disp
 <footer class="note" style="text-align:center;margin-top:25px">STUDY MOTIVATE · 計画・実行・記録・分析</footer></main></div>
 <div class="modalback" id="modal"><div class="modal"><h2 id="modalTitle"></h2><div id="modalBody"></div><div class="row" style="justify-content:flex-end;margin-top:14px"><button class="secondary" id="modalCancel">キャンセル</button><button class="primary" id="modalSave">保存</button></div></div></div><div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>
-(()=>{'use strict';const APP_VERSION='1.2.1';
+(()=>{'use strict';const APP_VERSION='1.2.2';
 let activeGroupId=null,activeProfileId=null,profileReturnPage='friends',groupPollTimer=null,groupTimerTick=null,groupTimerState=null,groupChatLoading=false,groupTimerLoading=false,adminStepUpToken=null,adminStepUpUntil=0,isAdminUser=false;const KEY='studyMotivate.data.v2',OLD='studyMotivate.data.v1',SUPABASE_URL='https://yibfbtfmzhmfkdmnstoi.supabase.co',SUPABASE_KEY='sb_publishable_KNbMKwNW4MGcQAJHBIbkmw_2Mw6py14',SESSION_KEY='studyMotivate.username.session',AUTH_FUNCTION=SUPABASE_URL+'/functions/v1/username-auth';let onlineSession=null,onlineUser=null;
 const defaults=()=>({version:2,records:[],materials:[],tasks:[],tests:[],journals:{},subjects:['全教科','数学','英語','国語','理科','社会','その他'],dailyGoal:60,weeklyGoal:10,bestStreak:0,settings:{}});let data=load(),timer={mode:'up',running:false,startAt:0,elapsed:0,target:25*60000,interval:null,segments:[],segmentStart:0,notified:[]},heatYear=Number(today().slice(0,4));
 const $=id=>document.getElementById(id),uid=()=>crypto.randomUUID?crypto.randomUUID():'id-'+Date.now()+'-'+Math.random().toString(36).slice(2);
