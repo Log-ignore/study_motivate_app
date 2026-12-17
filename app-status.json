@@ -1,5 +1,5 @@
 {
-  "version": "1.3.7",
+  "version": "1.3.8",
   "maintenance": false,
-  "message": "Study Motivate 1.3.7を公開しました。管理者・グループチャット通知とグループ機能の応答速度を改善しました。"
+  "message": "Study Motivate 1.3.8を公開しました。グループチャットの返信をプッシュ通知とお知らせタブの両方へ配信します。"
 }
