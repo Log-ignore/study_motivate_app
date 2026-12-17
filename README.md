@@ -127,3 +127,9 @@ GitHub Pagesではリポジトリ直下の index.html から起動します。�
 - SupabaseのSecurity Advisorを確認し、他人の非公開データを読み書きできないことを検証してから一般公開してください。
 
 バージョン履歴は [version.md](version.md) を参照してください。
+
+
+### ヒント・管理者への報告
+- 「ヒント」ページに基本操作、機能説明、FAQ、管理者への報告フォームを追加しました。
+- 報告機能はログイン後に利用できます。報告内容は管理者のみ閲覧でき、管理者は対応済みに変更できます。
+- 初回利用前にSupabase SQL Editorで `supabase/admin_reports_migration.sql` を実行し、Edge Function `username-auth` を最新版に再Deployしてください。
