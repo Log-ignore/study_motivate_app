@@ -126,3 +126,24 @@
 - `site_visits` はブラウザ生成のランダムIDをEdge FunctionでSHA-256化して保存。IPアドレスや生IDは保存しない。
 - 活用度は直近30日以内にログイン訪問した利用者数÷登録アカウント総数。学習記録の共有設定に依存しない。
 - 導入SQL: `supabase/social_notices_analytics_images_migration.sql`。Edge Function `username-auth` は最新版へ再Deployが必要。
+
+
+## 1.3.1 全文監査・修正記録（2026-12-17）
+
+### 修正
+- `supabase/social_notices_analytics_images_migration.sql` のStorage INSERTポリシーで、ファイル名のドットを `[.]` で判定するよう変更。SQL文字列のバックスラッシュ解釈に依存せず、UUIDファイル名と許可拡張子（jpg/png/webp/gif）を検証する。
+- `finishLogin()` 内の `trackSiteVisit()` を削除。直後の `showPage('account')` が同じ計測を行うため、ログイン1回で訪問回数が二重加算される状態を解消。
+- `APP_VERSION`、`app-status.json`、`version.md` を1.3.1へ統一。
+
+### 既存機能の確認
+- グループ画像：private Storage、5MB上限、JPEG/PNG/WebP/GIF限定、グループメンバー読取、短期署名URL、送信失敗時の画像削除を確認。
+- お知らせ：全体告知とユーザー個別通知を分離し、未ログイン時は全体告知のみ取得。既読情報はログイン時DB、ゲスト時localStorage。
+- 報告返信：管理者step-up認証を要求し、返信を報告者本人の `app_notices` へ登録するRPCをservice_role経由で呼ぶ。
+- アナリティクス：訪問者IDはブラウザ内ランダムUUIDをEdge FunctionでSHA-256化。IPはレート制限用にのみ利用し、訪問テーブルには保存しない。管理者分析RPCはservice_role専用。
+- レスポンシブ：900px/760px/600px/480px/380pxのブレークポイント、グループチャットとタイマーの縦積み、タスク名・教科の横並びを確認。
+- HTMLのID重複なし、静的な `$('<id>')` 参照の未定義なしを確認。
+
+### 適用・実機確認が必要な事項
+- 1.3.0のSQLをすでに実行していても、Storageポリシーを更新するため `supabase/social_notices_analytics_images_migration.sql` を再実行する。
+- Supabaseの `username-auth` Edge Functionに現行GitHub版がDeployされていることを確認する。GitHub更新だけではEdge Functionは更新されない。
+- この環境からSupabase実DB・Storage・ブラウザ複数端末での動作は実行できていない。画像アップロード、メンバー外アクセス拒否、報告返信通知、分析値、スマートフォン表示は実機確認が必要。
