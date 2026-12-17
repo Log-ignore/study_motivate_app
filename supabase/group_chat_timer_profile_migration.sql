@@ -217,7 +217,8 @@ begin
     if not public.is_group_member(auth.uid(),p_group_id) then
       raise exception 'グループ参加者のみ利用できます';
     end if;
-    select coalesce(gm.share_stats_override,v_profile.share_stats) into v_stats_visible
+    select (coalesce(gm.share_stats_override,v_profile.share_stats)
+      and not public.is_blocked_between(auth.uid(),p_user_id)) into v_stats_visible
     from public.group_members gm
     where gm.group_id=p_group_id and gm.user_id=p_user_id;
     if not found then raise exception '対象ユーザーはこのグループのメンバーではありません'; end if;
