@@ -1,4 +1,41 @@
 -- Study Motivate 1.6.0 統合移行SQL
+-- このファイルだけをSupabase SQL Editorで全文実行してください。
+-- pg_cron / pg_net は事前にSupabase Dashboardで有効化してください。
+-- Vaultの study_motivate_push_cron_secret と Edge Function の PUSH_CRON_SECRET は同じ値にしてください。
+
+begin;
+
+do $preflight$
+begin
+  if not exists (
+    select 1 from pg_catalog.pg_extension where extname = 'pg_cron'
+  ) then
+    raise exception 'pg_cronが未有効です。Supabase DashboardのIntegrations -> Cronから有効化してください。';
+  end if;
+
+  if not exists (
+    select 1 from pg_catalog.pg_extension where extname = 'pg_net'
+  ) then
+    raise exception 'pg_netが未有効です。Supabase DashboardのDatabase -> Extensionsから有効化してください。';
+  end if;
+
+  if to_regclass('vault.decrypted_secrets') is null then
+    raise exception 'Vaultのdecrypted_secretsが見つかりません。Supabase Vaultを確認してください。';
+  end if;
+
+  if not exists (
+    select 1
+    from vault.decrypted_secrets
+    where name = 'study_motivate_push_cron_secret'
+      and decrypted_secret is not null
+      and decrypted_secret <> ''
+  ) then
+    raise exception 'Vaultに study_motivate_push_cron_secret がありません。Edge FunctionのPUSH_CRON_SECRETと同じ値を登録してください。';
+  end if;
+end;
+$preflight$;
+
+-- Study Motivate 1.6.0 統合移行SQL
 -- アナリティクス拡張、フレンド学習通知、連続記録通知の定期配信をまとめて適用します。
 -- Supabase SQL Editorで全文を一度実行してください。
 
@@ -136,7 +173,6 @@ grant execute on function public.get_site_analytics() to service_role;
 
 -- Study Motivate 1.6.0: フレンド学習通知の設定・重複防止
 -- Supabase SQL Editorで一度実行してください。
-begin;
 
 -- 拡張機能の有効化はSQL内で行わず、Supabase DashboardのIntegrationsから行ってください。
 -- pg_cron: Integrations -> Cron で有効化
@@ -210,13 +246,10 @@ $fn$;
 revoke all on function public.claim_friend_study_notification(uuid,date) from public,anon,authenticated;
 grant execute on function public.claim_friend_study_notification(uuid,date) to service_role;
 
-commit;
-
 
 -- Study Motivate 1.6.0: 連続記録リマインドの定期配信
 -- 前日に30分以上学習し、当日20:30までに30分へ達していない利用者へ通知します。
 -- Supabase SQL Editorで全文を一度実行してください。
-begin;
 
 alter table public.profiles
   add column if not exists notify_streak_risk boolean not null default true;
