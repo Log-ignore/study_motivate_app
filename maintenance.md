@@ -183,3 +183,16 @@
 - Supabase SQL Editorで `supabase/presence_migration.sql` を一度実行。
 - Edge Functionの変更は不要。既存の独自JWTに含まれる `sub` を `auth.uid()` として利用する。
 - ファビコンとService Workerのキャッシュ名を更新。`APP_VERSION` / `app-status.json` / `version.md` / Service Workerを1.3.3に統一。
+
+
+## 1.3.4 UI・通知・オンライン表示修正（2026-12-17）
+- `index.html` の通知テンプレートはリリース／メンテナンス終了／送信テストの3種類に統一。メンテナンス開始テンプレートを選択肢から除去。送信テストは既存の管理者本人向け送信制御を維持。
+- サイドバーは主要機能を常時表示し、テスト対策・学習分析・ヘルプ・設定を「その他の機能」に格納。グループは独立タブとして維持。
+- ダッシュボードの目標カードを「目標達成率」に変更し、学習時間合計と目標進捗の役割を明確化。
+- 学習状況共有の説明文をアカウント新規登録画面と設定画面で統一。フレンド画面には共有説明を置かない。
+- ホワイトボードを画面幅に合わせて拡張し、高さを増加。ポインター移動の間引き閾値を下げ、細かな入力を保持しやすくした。
+- フレンド・グループのオンライン表示を維持し、管理者アカウント一覧にもオンライン状態を表示するため、管理者が全アカウントのpresenceを取得できるSQL更新を追加。
+- ファビコンを `fa/favion_new.png` に統一。Service Workerキャッシュ名・`APP_VERSION`・`app-status.json`・`version.md` を1.3.4へ同期。
+- Supabase SQL: `supabase/presence_migration.sql` を再実行し、管理者による全アカウントのオンライン状態取得を反映する。
+- Supabase Edge Functionの変更なし。再Deploy不要。
+- Supabase実環境、複数アカウントでのオンライン表示、Push実配信、ホワイトボードの実機描画は未実行。GitHub Pagesでの動作確認が必要。
