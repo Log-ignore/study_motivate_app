@@ -107,6 +107,50 @@ for(let i=0;i<rows.length;i+=25){await Promise.all(rows.slice(i,i+25).map(async 
 if(expired.length){const {error:cleanupError}=await db.from("push_subscriptions").delete().in("endpoint",expired);if(cleanupError)console.error("expired friend study subscription cleanup",cleanupError)}
 return out({ok:true,sent,failed,recipients:ids.length,removed:expired.length},failed?503:200);
 }
+if(b.action==="dispatch_streak_risk"){
+const expected=Deno.env.get("PUSH_CRON_SECRET")||"",given=req.headers.get("x-cron-secret")||"";
+if(!expected||given!==expected)return bad("連続記録通知の実行認証に失敗しました。",401);
+if(!VAPID_PUBLIC_KEY||!VAPID_PRIVATE_KEY)return bad("VAPID鍵が未設定です。",503);
+const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Tokyo",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date()),dp=Object.fromEntries(parts.map(x=>[x.type,x.value])),today=dp.year+"-"+dp.month+"-"+dp.day;
+const prevDate=new Date(Date.UTC(Number(dp.year),Number(dp.month)-1,Number(dp.day)-1)).toISOString().slice(0,10);
+const [yesterdayResult,todayResult]=await Promise.all([
+db.from("study_daily_stats").select("user_id").eq("study_date",prevDate).gte("total_seconds",1800),
+db.from("study_daily_stats").select("user_id").eq("study_date",today).gte("total_seconds",1800)
+]);
+if(yesterdayResult.error)throw yesterdayResult.error;
+if(todayResult.error)throw todayResult.error;
+const todayIds=new Set((todayResult.data||[]).map((x:any)=>x.user_id));
+const candidates=[...new Set((yesterdayResult.data||[]).map((x:any)=>x.user_id).filter((id:any)=>id&&!todayIds.has(id)))];
+if(!candidates.length)return out({ok:true,candidates:0,sent:0});
+const [profilesResult,usersResult]=await Promise.all([
+db.from("profiles").select("id,display_name,username,notify_streak_risk").in("id",candidates).eq("notify_streak_risk",true),
+db.from("app_users").select("id").in("id",candidates).eq("is_disabled",false)
+]);
+if(profilesResult.error)throw profilesResult.error;
+if(usersResult.error)throw usersResult.error;
+const enabled=new Set((usersResult.data||[]).map((x:any)=>x.id));
+const profiles=(profilesResult.data||[]).filter((x:any)=>enabled.has(x.id));
+const ids=profiles.map((x:any)=>x.id);
+if(!ids.length)return out({ok:true,candidates:candidates.length,sent:0});
+const {data:subscriptions,error:subscriptionError}=await db.from("push_subscriptions").select("user_id,endpoint,subscription").in("user_id",ids);
+if(subscriptionError)throw subscriptionError;
+if(!subscriptions?.length)return out({ok:true,candidates:candidates.length,sent:0});
+webpush.setVapidDetails(VAPID_SUBJECT,VAPID_PUBLIC_KEY,VAPID_PRIVATE_KEY);
+const byUser=new Map(profiles.map((x:any)=>[x.id,x]));
+let sent=0,failed=0,skipped=0,expired:string[]=[];
+for(const row of subscriptions){
+const {data:claimed,error:claimError}=await db.rpc("claim_motivation_notification",{p_user_id:row.user_id,p_event_date:today,p_event_type:"streak_risk"});
+if(claimError)throw claimError;
+if(claimed!==true){skipped++;continue}
+const p:any=byUser.get(row.user_id),name=String(p?.display_name||p?.username||"");
+try{
+await webpush.sendNotification(row.subscription,JSON.stringify({title:"連続記録を守りましょう",body:"昨日までの学習を今日もつなげましょう。今日はまだ30分に達していません。",url:"./",tag:"study-motivate-streak-risk-"+row.user_id+"-"+today}));
+sent++;
+}catch(e:any){failed++;if(e?.statusCode===404||e?.statusCode===410)expired.push(row.endpoint)}
+}
+if(expired.length){const {error:cleanupError}=await db.from("push_subscriptions").delete().in("endpoint",expired);if(cleanupError)console.error("expired streak push subscription cleanup",cleanupError)}
+return out({ok:true,candidates:candidates.length,sent,failed,skipped,removed:expired.length},failed?503:200);
+}
 if(b.action==="automation_broadcast"){const expected=Deno.env.get("PUSH_AUTOMATION_SECRET")||"",given=req.headers.get("x-automation-secret")||"";if(!expected||given!==expected)return bad("自動通知の認証に失敗しました。",401);const title=String(b.title||"").trim(),body=String(b.body||"").trim();if(!title||title.length>60||!body||body.length>300)return bad("通知内容を確認してください。");if(!VAPID_PUBLIC_KEY||!VAPID_PRIVATE_KEY)return bad("VAPID鍵が未設定です。",503);webpush.setVapidDetails(VAPID_SUBJECT,VAPID_PUBLIC_KEY,VAPID_PRIVATE_KEY);const {data:rows,error}=await db.from("push_subscriptions").select("endpoint,subscription");if(error)throw error;let sent=0,failed=0,expired:string[]=[];for(const row of rows||[]){try{await webpush.sendNotification(row.subscription,JSON.stringify({title,body,url:"./",tag:"study-motivate-lifecycle-"+crypto.randomUUID()}));sent++}catch(e:any){failed++;if(e?.statusCode===404||e?.statusCode===410)expired.push(row.endpoint)}}if(expired.length)await db.from("push_subscriptions").delete().in("endpoint",expired);const {error:noticeError}=await db.from("app_notices").insert({user_id:null,title,body,notice_type:"announcement"});if(noticeError)throw noticeError;return out({ok:true,sent,failed,removed:expired.length})}
 return bad("Unknown action",400)
 }catch(e){if(e instanceof Response)return out({error:await e.text()},e.status);console.error("push-notifications",e);return bad("プッシュ通知処理に失敗しました。Edge Functionログを確認してください。",500)}
