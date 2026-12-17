@@ -223,7 +223,7 @@ begin
     where gm.group_id=p_group_id and gm.user_id=p_user_id;
     if not found then raise exception '対象ユーザーはこのグループのメンバーではありません'; end if;
   else
-    v_stats_visible := coalesce(v_profile.share_stats,false);
+    v_stats_visible := coalesce(v_profile.share_stats,false) and not public.is_blocked_between(auth.uid(),p_user_id);
   end if;
 
   if v_stats_visible then
