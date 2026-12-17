@@ -146,3 +146,15 @@
 - `app-status.json` と `APP_VERSION` を1.7.0へ更新。ヒント相当の「ガイド・報告」本文とリリースノートを現行仕様に合わせて更新。
 - `sw.js` のキャッシュ名を `study-motivate-shell-v1.7.0` へ更新し、旧キャッシュを既存のactivate処理で削除する。
 - 要実機確認：SQL移行後にテスト通知を登録し、次回08:00 JSTの配信、Push購読なしのユーザーがエラーにならずスキップされること、同日二重配信防止、学習時間修正の境界・重複拒否、フレンド共有時のメモ表示。
+
+
+## 2026-12-18 グループ招待・退出承認・学習分析修正（v1.8.0）
+- 学習分析の秒数集計で、秒数・分数が数値文字列または別名フィールドで保存されている記録も数値として扱う。日付は `date` / `study_date` / 開始時刻から正規化し、日別・週別・連続記録・分析一覧・累計の集計に共通適用する。
+- 管理者の「直近30日の訪問推移」は、棒グラフのホバー情報に日付・訪問者数・APIが返す場合は訪問回数・登録ユーザー・新規訪問者・再訪問者を表示する。
+- グループ詳細の招待情報にフレンド選択欄を追加。承認済みフレンドのみ選択可能で、`create_group_invite` RPCがメンバー権限・フレンド関係・ブロック状態・重複招待をサーバー側で検証する。招待先には `app_notices` とPushを送信する。
+- グループ退出は `request_group_exit` RPCによるオーナー承認制に変更。申請者は承認までメンバーのまま。オーナーが「お知らせ」から承認するとメンバー行を削除し、却下すると所属状態を維持する。結果は申請者のお知らせ・Pushへ通知する。
+- `group_action_requests` と `group_action_push_events` を追加。申請状態はサーバーでロックして一度だけ処理し、Pushイベントは複合主キーで重複送信を防ぐ。認証ユーザーの `group_members` 直接DELETE権限を取り消し、承認RPC以外からの退出を禁止する。
+- Supabase SQL Editorで `supabase/group_invitation_exit_approval_migration.sql` を一度実行する。
+- `supabase/functions/push-notifications/index.ts` を最新版へ全置換して再Deployする。Verify JWTはOFFのまま。既存のVAPID Secretsを再利用し、新規Secretは不要。
+- `APP_VERSION` / `app-status.json` / Service Workerキャッシュを1.8.0へ更新。
+- 要実機確認：学習記録の複数形式集計、フレンドへの招待通知・承認／辞退、退出申請・オーナー承認／却下、同一申請の二重処理防止、Push購読なしでもお知らせが残ること。SQL・Edge Functionの実環境適用は未実施。
