@@ -29,6 +29,7 @@ jobs:
           fi
           CURRENT_VERSION="$(jq -r '.version // ""' app-status.json)"
           CURRENT_MAINT="$(jq -r '.maintenance // false' app-status.json)"
+          PUSH_RELEASE_VERSION="$(jq -r '.push_release_version // ""' app-status.json)"
           MESSAGE="$(jq -r '.message // ""' app-status.json)"
           PREVIOUS_VERSION=""
           PREVIOUS_MAINT="false"
@@ -48,9 +49,12 @@ jobs:
           elif [[ "$PREVIOUS_MAINT" == "true" && "$CURRENT_MAINT" != "true" ]]; then
             TITLE="アップデート完了のお知らせ"
             BODY="${MESSAGE:-Study Motivate のアップデートが完了しました。アプリを再読み込みしてください。}"
-          elif [[ "$CURRENT_MAINT" != "true" && "$CURRENT_VERSION" != "$PREVIOUS_VERSION" ]]; then
+          elif [[ "$CURRENT_MAINT" != "true" && "$CURRENT_VERSION" != "$PREVIOUS_VERSION" && "$CURRENT_VERSION" == "$PUSH_RELEASE_VERSION" ]]; then
             TITLE="Study Motivate を更新しました"
             BODY="${MESSAGE:-新しいバージョンを公開しました。アプリを再読み込みしてください。}"
+          elif [[ "$CURRENT_VERSION" != "$PREVIOUS_VERSION" ]]; then
+            echo "通常のバージョン更新のため、リリースPush通知をスキップしました。通知対象にする場合は app-status.json の push_release_version に現在の version を指定してください。"
+            exit 0
           else
             echo "通知対象となる状態変化はありません。"
             exit 0
