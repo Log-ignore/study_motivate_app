@@ -1,8 +1,8 @@
 import {createClient} from "npm:@supabase/supabase-js@2";
 import {SignJWT,importJWK,jwtVerify,createRemoteJWKSet} from "npm:jose@5.9.6";
-const URL=Deno.env.get("SUPABASE_URL")!,PUB=JSON.parse(Deno.env.get("SUPABASE_PUBLISHABLE_KEYS")||"{}").default,SECRET=JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS")||"{}").default,KID=Deno.env.get("JWT_KEY_ID")!,JWK=JSON.parse(Deno.env.get("JWT_PRIVATE_JWK")||"null");
-const db=createClient(URL,SECRET,{auth:{persistSession:false,autoRefreshToken:false}});
-const JWKS=createRemoteJWKSet(new URL(URL+"/auth/v1/.well-known/jwks.json")),ISSUER=URL+"/auth/v1";
+const SUPABASE_URL=Deno.env.get("SUPABASE_URL")!,PUB=JSON.parse(Deno.env.get("SUPABASE_PUBLISHABLE_KEYS")||"{}").default,SECRET=JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS")||"{}").default,KID=Deno.env.get("JWT_KEY_ID")!,JWK=JSON.parse(Deno.env.get("JWT_PRIVATE_JWK")||"null");
+const db=createClient(SUPABASE_URL,SECRET,{auth:{persistSession:false,autoRefreshToken:false}});
+const JWKS=createRemoteJWKSet(new URL(SUPABASE_URL+"/auth/v1/.well-known/jwks.json")),ISSUER=SUPABASE_URL+"/auth/v1";
 const cors={"Access-Control-Allow-Origin":"https://log-ignore.github.io","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin"},enc=new TextEncoder();
 const out=(x:unknown,s=200)=>new Response(JSON.stringify(x),{status:s,headers:{...cors,"Content-Type":"application/json","Cache-Control":"no-store"}}),bad=(m:string,s=400)=>out({error:m},s);
 const b64=(x:Uint8Array)=>btoa(String.fromCharCode(...x)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,""),rnd=()=>b64(crypto.getRandomValues(new Uint8Array(32)));
