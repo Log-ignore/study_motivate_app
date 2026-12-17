@@ -10,13 +10,16 @@ SET search_path = public
 AS $$
 DECLARE
   reset_time numeric;
+  reset_revision numeric;
   merged_notes jsonb;
   merged_strokes jsonb;
 BEGIN
-  reset_time := GREATEST(
-    COALESCE(NULLIF(a->>'resetAt','')::numeric, 0),
-    COALESCE(NULLIF(b->>'resetAt','')::numeric, 0)
-  );
+  reset_revision := GREATEST(COALESCE(NULLIF(a->>'resetUpdatedAt','')::numeric,0),COALESCE(NULLIF(b->>'resetUpdatedAt','')::numeric,0));
+  IF COALESCE(NULLIF(a->>'resetUpdatedAt','')::numeric,0) >= COALESCE(NULLIF(b->>'resetUpdatedAt','')::numeric,0) THEN
+    reset_time := COALESCE(NULLIF(a->>'resetAt','')::numeric,0);
+  ELSE
+    reset_time := COALESCE(NULLIF(b->>'resetAt','')::numeric,0);
+  END IF;
 
   SELECT COALESCE(jsonb_agg(item ORDER BY item->>'id'), '[]'::jsonb)
     INTO merged_notes
@@ -54,6 +57,7 @@ BEGIN
     'notes', merged_notes,
     'strokes', merged_strokes,
     'resetAt', reset_time,
+    'resetUpdatedAt', reset_revision,
     'space', COALESCE(b->'space', a->'space', jsonb_build_object('width',0,'height',0))
   );
 END;
