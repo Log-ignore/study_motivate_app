@@ -49,13 +49,13 @@ if(noticeError?.code==="23505")continue;
 if(noticeError)throw noticeError;
 }
 // Pushの重複送信防止。お知らせ登録はPush購読の有無・VAPID設定に依存させない。
-const {error:claimError}=await db.from("group_message_push_events").insert({message_id:messageId});
-if(claimError?.code==="23505")return out({ok:true,duplicate:true,sent:0,failed:0,notices:recipients.length});
+const {data:claimed,error:claimError}=await db.rpc("claim_group_message_push_event",{p_message_id:messageId});
 if(claimError)throw claimError;
+if(claimed!==true)return out({ok:true,duplicate:true,sent:0,failed:0,notices:recipients.length});
 const {data:rows,error:subscriptionError}=await db.from("push_subscriptions").select("endpoint,subscription").in("user_id",recipients);
 if(subscriptionError)throw subscriptionError;
-if(!rows?.length)return out({ok:true,sent:0,failed:0,notices:recipients.length});
-if(!VAPID_PUBLIC_KEY||!VAPID_PRIVATE_KEY)return out({ok:true,sent:0,failed:rows.length,notices:recipients.length,push_skipped:"VAPID鍵が未設定です。"});
+if(!rows?.length){const {error:doneError}=await db.rpc("complete_group_message_push_event",{p_message_id:messageId,p_success:true,p_error:null});if(doneError)throw doneError;return out({ok:true,sent:0,failed:0,notices:recipients.length});}
+if(!VAPID_PUBLIC_KEY||!VAPID_PRIVATE_KEY){await db.rpc("complete_group_message_push_event",{p_message_id:messageId,p_success:false,p_error:"VAPID鍵が未設定です。"});return bad("VAPID鍵が未設定です。",503);}
 webpush.setVapidDetails(VAPID_SUBJECT,VAPID_PUBLIC_KEY,VAPID_PRIVATE_KEY);
 const payload=JSON.stringify({title:noticeTitle,body:noticeBody,url:"./",tag:"study-motivate-group-"+groupId+"-"+messageId});
 let sent=0,failed=0,expired:string[]=[];
@@ -69,7 +69,9 @@ if(expired.length){
 const {error:cleanupError}=await db.from("push_subscriptions").delete().in("endpoint",expired);
 if(cleanupError)console.error("expired group push subscription cleanup",cleanupError);
 }
-return out({ok:true,sent,failed,removed:expired.length,notices:recipients.length});
+const {error:completeError}=await db.rpc("complete_group_message_push_event",{p_message_id:messageId,p_success:failed===0,p_error:failed?failed+"件のPush送信に失敗しました。":null});
+if(completeError)throw completeError;
+return out({ok:true,sent,failed,removed:expired.length,notices:recipients.length},failed?503:200);
 }
 if(b.action==="test_send"){const actor=await verifyAdmin(req,b.admin_password_token);const title=String(b.title||"").trim(),body=String(b.body||"").trim();if(!title||title.length>60||!body||body.length>300)return bad("通知内容を確認してください。");if(!VAPID_PUBLIC_KEY||!VAPID_PRIVATE_KEY)return bad("VAPID鍵が未設定です。",503);webpush.setVapidDetails(VAPID_SUBJECT,VAPID_PUBLIC_KEY,VAPID_PRIVATE_KEY);const {data:rows,error}=await db.from("push_subscriptions").select("endpoint,subscription").eq("user_id",actor.id);if(error)throw error;let sent=0,failed=0,expired:string[]=[];for(const row of rows||[]){try{await webpush.sendNotification(row.subscription,JSON.stringify({title,body,url:"./",tag:"study-motivate-test-"+crypto.randomUUID()}));sent++}catch(e:any){failed++;if(e?.statusCode===404||e?.statusCode===410)expired.push(row.endpoint)}}if(expired.length)await db.from("push_subscriptions").delete().in("endpoint",expired);const {data:notice,error:noticeError}=await db.from("app_notices").insert({user_id:actor.id,title,body,notice_type:"announcement"}).select("id").single();if(noticeError)throw noticeError;return out({ok:true,sent,failed,subscribers:(rows||[]).length,notice_id:notice.id})}
 if(b.action==="broadcast"){await verifyAdmin(req,b.admin_password_token);if(!VAPID_PUBLIC_KEY||!VAPID_PRIVATE_KEY)return bad("VAPID鍵が未設定です。",503);const title=String(b.title||"").trim(),body=String(b.body||"").trim(),url=String(b.url||"./");if(!title||title.length>60||!body||body.length>300||!(url==="./"||url==="/"))return bad("通知内容を確認してください。");webpush.setVapidDetails(VAPID_SUBJECT,VAPID_PUBLIC_KEY,VAPID_PRIVATE_KEY);const {data:rows,error}=await db.from("push_subscriptions").select("user_id,endpoint,subscription");if(error)throw error;let sent=0,failed=0,expired:string[]=[];for(let i=0;i<(rows||[]).length;i+=25){const batch=rows!.slice(i,i+25);const results=await Promise.all(batch.map(async row=>{try{await webpush.sendNotification(row.subscription,JSON.stringify({title,body,url,tag:"study-motivate-update-"+crypto.randomUUID()}));sent++}catch(e:any){failed++;if(e?.statusCode===404||e?.statusCode===410)expired.push(row.endpoint)}}));}if(expired.length){const {error:de}=await db.from("push_subscriptions").delete().in("endpoint",expired);if(de)console.error("expired subscription cleanup",de)}const {data:notice,error:noticeError}=await db.from("app_notices").insert({user_id:null,title,body,notice_type:"announcement"}).select("id").single();if(noticeError)throw noticeError;return out({ok:true,sent,failed,subscribers:rows.length,recipient_users:new Set((rows||[]).map((row:any)=>row.user_id).filter(Boolean)).size,removed:expired.length,notice_id:notice.id})}
