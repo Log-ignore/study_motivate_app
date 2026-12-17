@@ -15,7 +15,9 @@
 - お知らせ、管理者ユーザー一覧・検索、フレンド・グループ一覧、訪問分析、通知予約一覧の更新操作にローディング表示を追加。
 - 一覧更新の連続実行とアカウント切替時の古い応答反映を防止。
 - 管理者の直近30日訪問推移グラフは日付ラベルのみを表示。
-- `supabase/presence_migration.sql` のSECURITY DEFINER関数3件を `search_path = ''` に変更。SQL Editorで最新版の再実行が必要。
+- `supabase/presence_migration.sql` のSECURITY DEFINER関数3件を `search_path = ''` に変更。
+- グループ招待・退出申請にpending状態の一意インデックスを追加し、同時送信による重複を防止。既存の重複申請は移行時に整理。
+- `supabase/presence_migration.sql` と `supabase/group_invitation_exit_approval_migration.sql` の最新版をSQL Editorで再実行する必要があります。
 
 ### 1.4.0 — 2026-12-17
 - グループ共有ホワイトボードの保存をSupabase RPC内で原子的に統合。同時に追加された描画・メモの上書き消失を防止。
