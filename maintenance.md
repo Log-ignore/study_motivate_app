@@ -105,3 +105,15 @@
 - `.github/workflows/push-update-notifications.yml` は `app-status.json` の変更を監視。メンテナンス開始、メンテナンス終了、バージョン変更時にEdge Functionへ通知を依頼する。GitHub Actions Secret `PUSH_AUTOMATION_SECRET` とSupabase Edge Function Secret `PUSH_AUTOMATION_SECRET` の一致が必要。
 - 今回のSupabase変更は既存 `push_subscriptions` テーブルを利用するためSQL追加なし。`push-notifications` Edge Functionの再DeployとSecret追加が必要。
 - アップデート中通知の運用：作業開始時に `app-status.json` の `maintenance:true` をコミット。作業完了時に `maintenance:false` と新バージョンをコミット。開始・完了の各状態遷移を自動通知する。
+
+
+## 通知予約・テンプレート・ホワイトボード（2026-12-17 / v1.2.3）
+- 管理者一斉通知に定型テンプレート（リリース、メンテナンス開始、完了、送信テスト）と端末保存の独自テンプレートを追加。テンプレートは入力欄へ反映するだけで、送信前確認は従来どおり維持。
+- 通知予約：'scheduled_push_notifications'をservice_role専用で管理。管理者step-up JWTで作成・一覧・取消を認証。予約日時は1分後〜365日、タイトル60文字、本文300文字。
+- 'pg_cron'を毎分実行し、'pg_net'でEdge Function 'dispatch_scheduled'を呼び出す。Cron用秘密値はVaultで生成し、SQL結果をEdge Function Secret 'PUSH_CRON_SECRET'へ設定。Edge Functionは'claim_due_scheduled_push_notifications'の'FOR UPDATE SKIP LOCKED'により同時実行での二重取得を防止。送信失敗は5分後に最大3回まで再試行。
+- 個人用ホワイトボードはlocalStorage保存、オフライン対応。グループ用は'group_whiteboards'とRLSでメンバー限定共有。10秒間隔で更新確認、オフライン編集は端末キャッシュに保留。DBトリガーで更新時刻をサーバー側設定。
+- ホワイトボードは手描きストロークと付箋メモ（追加・ドラッグ移動・ダブルクリック編集・削除）、Undo、全消去を実装。ボードは最大100メモ・250ストローク・1ストローク2000点を目安に制限。
+- オフライン状態表示をヘッダーに追加。Service Workerの既存ネットワーク優先・キャッシュフォールバックを利用。
+- 学習タイマーは教科のみで開始可能。教材・ユニット・ページ範囲・メモは任意。ページを指定する場合のみ紙教材と開始／終了ページの入力を検証。
+- 今回追加SQL：'supabase/whiteboard_scheduled_push_migration.sql'。既存'push_notifications_migration.sql'は再実行不要。Edge Function 'push-notifications'は最新版へ再Deployし、'PUSH_CRON_SECRET'を登録する。
+- 静的検査：HTML内JS構文OK、ID重複なし、静的DOM参照の未定義なし。Supabase SQL・Cron・Push実配信・グループRLS・オフライン実機動作は未実行のため、SQL適用後に実機確認が必要。
