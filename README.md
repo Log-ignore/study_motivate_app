@@ -169,3 +169,25 @@ GitHub Pagesではリポジトリ直下の index.html から起動します。�
 - 確認トークンは5分間のみ有効で、ブラウザの永続ストレージには保存しません
 
 これらの機能を有効にするには、Supabase SQL Editorで [group_chat_timer_profile_migration.sql](supabase/group_chat_timer_profile_migration.sql) を一度実行し、Edge Function `username-auth` を最新版へ再Deployしてください。
+
+## 表示・学習計画の拡張（1.2.0）
+
+- ヘッダー右上に現在時刻をHH:MM:SSで表示。
+- タスクに教材と学習範囲を紐づけ、優先度を視認しやすく表示。
+- モバイル画面に対応。
+- 紙教材に加え、ページ数を持たないデジタル教材を登録可能。デジタル教材はユニット単位で完了を管理。
+- ライト／ダーク／デバイス設定連動のテーマ切り替え。
+- 学習カレンダーを年別・月別で切り替え。
+- 教科管理に「全教科」を標準追加し、並べ替えに対応。
+- 更新中・新バージョン公開時にアプリ内通知を表示。
+- Service WorkerとWeb Push APIに対応。通知は端末ごとに有効化でき、管理者は認証後に購読者へ一斉通知できる。
+
+### プッシュ通知の初期設定
+1. [VAPID鍵生成ツール](vapid_keygen.html)をHTTPSで開き、鍵ペアを生成する。
+2. Supabase Dashboard → Edge Functions → Secretsへ `VAPID_PUBLIC_KEY`、`VAPID_PRIVATE_KEY`、`VAPID_SUBJECT=https://log-ignore.github.io/study_motivate_app/` を登録する。秘密鍵はGitHubへ保存しない。
+3. SQL Editorで [push_notifications_migration.sql](supabase/push_notifications_migration.sql) を一度実行する。
+4. Edge Functionsに `push-notifications` を作成し、[index.ts](supabase/functions/push-notifications/index.ts) の全文を貼り付けてDeployする。Verify JWTはOFFにする（関数内でJWT検証）。
+5. アプリの設定 → プッシュ通知から、ログイン状態で端末ごとに通知を有効化する。
+6. 管理者は管理者パスワード確認後、「利用者へのプッシュ通知」から購読者へ通知できる。
+
+更新通知の状態はリポジトリ直下の `app-status.json` で管理する。メンテナンス中は `maintenance` をtrueにし、完了後にfalseへ戻す。新バージョン公開時は `app-status.json` の `version` と `index.html` のAPP_VERSIONを同じ値に更新する。
