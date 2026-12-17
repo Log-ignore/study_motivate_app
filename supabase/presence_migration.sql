@@ -56,6 +56,7 @@ set search_path = public, pg_temp
 as $$
   select p.user_id, (p.last_seen_at >= now() - interval '120 seconds') as is_online
   from public.user_presence p
+  join public.app_users target_user on target_user.id = p.user_id and target_user.is_disabled is false
   where p.user_id = any(coalesce(p_user_ids, '{}'::uuid[]))
     and cardinality(coalesce(p_user_ids, '{}'::uuid[])) <= 500
     and exists (select 1 from public.app_users caller where caller.id = auth.uid() and caller.is_disabled is false)
