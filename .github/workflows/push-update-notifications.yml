@@ -1,5 +1,6 @@
 name: Push通知（メンテナンス・アップデート）
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths:
@@ -17,6 +18,7 @@ jobs:
       - name: 状態変化を検知してPush通知
         env:
           BEFORE_SHA: ${{ github.event.before }}
+          EVENT_NAME: ${{ github.event_name }}
           PUSH_AUTOMATION_SECRET: ${{ secrets.PUSH_AUTOMATION_SECRET }}
         shell: bash
         run: |
@@ -37,7 +39,10 @@ jobs:
           fi
           TITLE=""
           BODY=""
-          if [[ "$CURRENT_MAINT" == "true" && "$PREVIOUS_MAINT" != "true" ]]; then
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            TITLE="Study Motivate の公開状況"
+            BODY="${MESSAGE:-現在の公開バージョンは ${CURRENT_VERSION} です。アプリを開いて確認してください。}"
+          elif [[ "$CURRENT_MAINT" == "true" && "$PREVIOUS_MAINT" != "true" ]]; then
             TITLE="メンテナンス開始のお知らせ"
             BODY="${MESSAGE:-Study Motivate は現在アップデート・メンテナンス中です。完了までしばらくお待ちください。}"
           elif [[ "$PREVIOUS_MAINT" == "true" && "$CURRENT_MAINT" != "true" ]]; then
