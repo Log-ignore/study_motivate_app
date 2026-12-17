@@ -212,3 +212,12 @@
 - 平均学習時間の対象日は正の学習時間がある日だけとし、塾時間を含める。
 - 変更対象：`index.html`、`app-status.json`、`sw.js`、`version.md`、`README.md`、本ファイル。Supabase SQL・Edge Function変更なし。
 - 静的検証：バージョン整合、置換対象の存在、関数定義の重複なし、分析画面の再描画経路、集計フィルタ条件を確認。ブラウザ実データでの集計・描画は未検証。
+
+
+## リリースPush通知の対象を大規模更新に限定（2026-12-18）
+- GitHub Actions `.github/workflows/push-update-notifications.yml` のバージョン変更通知に明示的な判定を追加。
+- `app-status.json` の `push_release_version` と `version` が一致し、かつ前回バージョンと異なる場合だけ、アップデート告知Pushを送信する。
+- 小規模な修正・保守更新では `push_release_version` を空文字のままにする。大きな改善を含むリリースだけ、公開時に `push_release_version` をそのリリースの `version` と同じ値に設定する。値はバージョン文字列と完全一致で判定されるため、古い指定値が残っていても後続バージョンの通知は発生しない。
+- メンテナンス開始・終了の通知、管理者による手動一斉通知、タイマー・テスト・グループ等の個別通知は変更せず維持。
+- 今回の変更では現在の `version=1.9.5` と `push_release_version=""` を設定。バージョン番号を変更していないため、今回の設定変更自体ではリリースPush通知は送信されない。
+- Supabase SQL・Edge Function・Secretの変更や再Deployは不要。GitHub Actionsの既存 `PUSH_AUTOMATION_SECRET` を再利用。
