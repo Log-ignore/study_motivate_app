@@ -82,7 +82,7 @@ begin
   select count(*),count(*) filter(where is_disabled=false)
     into accounts,enabled_accounts from public.app_users;
 
-  select count(distinct v.user_id),coalesce(avg(day_count),0)
+  select count(*),coalesce(avg(day_count),0)
     into active_users,avg_days
     from (
       select v.user_id,count(distinct v.visit_date)::numeric as day_count
