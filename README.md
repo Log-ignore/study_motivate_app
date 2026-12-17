@@ -261,3 +261,12 @@ GitHub Pagesではリポジトリ直下の index.html から起動します。�
 - グループ画像添付用Storageポリシーのファイル名判定を明示化しました。1.3.0のSQLをすでに実行済みの場合も、[social_notices_analytics_images_migration.sql](supabase/social_notices_analytics_images_migration.sql) をSQL Editorで再実行してください（既存データを削除する処理はありません）。
 - ログイン時の訪問計測の二重加算を修正しました。
 - アプリ本体の更新後、ブラウザを再読み込みしてください。
+
+## 1.3.0 セットアップ
+1. Supabase SQL Editorで `supabase/social_notices_analytics_images_migration.sql` を全文実行してください（既存の認証・管理者・グループ・通知関連SQLを適用した後）。
+2. `supabase/functions/username-auth/index.ts` を既存の `username-auth` に貼り付けて再Deploy。
+3. `supabase/functions/push-notifications/index.ts` を既存の `push-notifications` に貼り付けて再Deploy。
+4. 両Edge FunctionのDashboard設定で **Verify JWTをOFF** にしてください。関数内部でJWTや専用秘密ヘッダーを検証します。
+5. 新しいグループ画像bucketはprivateです。StorageのRLSポリシーはSQLで作成されます。手動でpublic bucketに変更しないでください。
+
+管理者分析の訪問者数はブラウザ単位の概算です（同じ人が別ブラウザを使うと別訪問者として集計）。活用度は停止アカウントを除く登録者のうち、直近30日にログイン状態で訪問した割合です。前月比較は前月の同じ日数までを比較します。
