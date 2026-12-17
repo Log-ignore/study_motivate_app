@@ -119,6 +119,7 @@ declare
   v_actor uuid := auth.uid();
   v_owner uuid;
   v_id uuid;
+  v_requester_name text;
 begin
   if v_actor is null then raise exception 'ログインしてください'; end if;
   select created_by into v_owner from public.study_groups where id=p_group_id;
@@ -134,11 +135,14 @@ begin
       and requester_id=v_actor and status='pending') then
     raise exception '退出申請はすでに送信されています';
   end if;
+  select coalesce(nullif(display_name,''),nullif(username,''),'メンバー')
+    into v_requester_name from public.profiles where id=v_actor;
+  v_requester_name:=coalesce(v_requester_name,'メンバー');
   insert into public.group_action_requests(group_id,action_type,requester_id,recipient_id)
   values(p_group_id,'exit',v_actor,v_owner) returning id into v_id;
   insert into public.app_notices(user_id,title,body,notice_type,source_key)
   select v_owner,'グループ退出の承認依頼',
-    coalesce(g.name,'グループ')||'から退出したいメンバーがいます。お知らせから承認または却下してください。',
+    coalesce(g.name,'グループ')||'から'||v_requester_name||'さんが退出を希望しています。お知らせから承認または却下してください。',
     'system','group-action:exit:'||v_id::text
   from public.study_groups g where g.id=p_group_id;
   return v_id;
@@ -204,5 +208,15 @@ revoke all on function public.respond_group_action(uuid,boolean) from public,ano
 grant execute on function public.create_group_invite(uuid,uuid) to authenticated;
 grant execute on function public.request_group_exit(uuid) to authenticated;
 grant execute on function public.respond_group_action(uuid,boolean) to authenticated;
+
+
+-- 既存の退出申請通知にも申請者名を反映する。
+update public.app_notices n
+set body=coalesce(g.name,'グループ')||'から'||coalesce(nullif(p.display_name,''),nullif(p.username,''),'メンバー')||'さんが退出を希望しています。お知らせから承認または却下してください。'
+from public.group_action_requests r
+join public.study_groups g on g.id=r.group_id
+left join public.profiles p on p.id=r.requester_id
+where n.source_key='group-action:exit:'||r.id::text
+  and r.action_type='exit' and r.status='pending';
 
 commit;
