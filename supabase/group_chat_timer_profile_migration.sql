@@ -111,7 +111,8 @@ $fn$;
 revoke all on function public.update_group_shared_timer(uuid,text,text) from public,anon;
 grant execute on function public.update_group_shared_timer(uuid,text,text) to authenticated;
 
-create or replace function public.get_public_profile(p_user_id uuid)
+drop function if exists public.get_public_profile(uuid);
+create or replace function public.get_public_profile(p_user_id uuid,p_group_id uuid default null)
 returns jsonb
 language plpgsql
 stable
@@ -125,6 +126,7 @@ declare
   v_week bigint := 0;
   v_daily jsonb := '[]'::jsonb;
   v_subjects jsonb := '{}'::jsonb;
+  v_stats_visible boolean := false;
 begin
   if auth.uid() is null then raise exception 'authentication required'; end if;
   select * into v_profile from public.profiles where id=p_user_id;
@@ -144,7 +146,21 @@ begin
     );
   if not v_visible then raise exception 'このプロフィールを閲覧する権限がありません'; end if;
 
-  if p_user_id=auth.uid() or v_profile.share_stats then
+  if p_user_id=auth.uid() then
+    v_stats_visible := true;
+  elsif p_group_id is not null then
+    if not public.is_group_member(auth.uid(),p_group_id) then
+      raise exception 'グループ参加者のみ利用できます';
+    end if;
+    select coalesce(gm.share_stats_override,v_profile.share_stats) into v_stats_visible
+    from public.group_members gm
+    where gm.group_id=p_group_id and gm.user_id=p_user_id;
+    if not found then raise exception '対象ユーザーはこのグループのメンバーではありません'; end if;
+  else
+    v_stats_visible := coalesce(v_profile.share_stats,false);
+  end if;
+
+  if v_stats_visible then
     select coalesce(sum(total_seconds),0)::bigint into v_total
     from public.study_daily_stats where user_id=p_user_id;
 
@@ -179,7 +195,7 @@ begin
     'username',v_profile.username,
     'display_name',v_profile.display_name,
     'share_stats',v_profile.share_stats,
-    'stats_visible',(p_user_id=auth.uid() or v_profile.share_stats),
+    'stats_visible',v_stats_visible,
     'total_seconds',v_total,
     'week_seconds',v_week,
     'daily_stats',v_daily,
@@ -188,7 +204,7 @@ begin
 end;
 $fn$;
 
-revoke all on function public.get_public_profile(uuid) from public,anon;
-grant execute on function public.get_public_profile(uuid) to authenticated;
+revoke all on function public.get_public_profile(uuid,uuid) from public,anon;
+grant execute on function public.get_public_profile(uuid,uuid) to authenticated;
 
 commit;
