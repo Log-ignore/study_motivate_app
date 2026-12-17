@@ -85,7 +85,9 @@ for each row execute function public.touch_group_whiteboard_updated_at();
 
 
 create extension if not exists supabase_vault with schema vault;
-create extension if not exists pg_cron;
+create extension if not exists pg_cron with schema pg_catalog;
+grant usage on schema cron to postgres;
+grant all privileges on all tables in schema cron to postgres;
 create extension if not exists pg_net with schema extensions;
 do $$
 begin
