@@ -66,7 +66,8 @@ GitHub Pagesではリポジトリ直下の index.html から起動します。�
 - README.md：利用者向け説明
 - version.md：バージョン情報・変更履歴
 - supabase_setup.sql：Supabaseの基本テーブル・RLS・関数設定
-- username_auth_migration.sql：ユーザー名認証用DBへの移行
+- username_auth_migration.sql：ユーザー名認証用テーブルへの移行
+- keygen.html：CLI不要のJWT署名鍵生成ツール（ブラウザ内で鍵を生成し、外部送信しません）
 - supabase/functions/username-auth/index.ts：登録・ログイン・セッション管理
 - supabase/config.toml：Edge Function設定
 
@@ -82,42 +83,47 @@ GitHub Pagesではリポジトリ直下の index.html から起動します。�
 
 ## Supabaseの初期設定（オンライン機能）
 
-現在の認証方式はメールアドレス不要の「ユーザー名＋パスワード」です。Supabase Authの標準メールログインではなく、Edge Functionが認証し、Supabase JWT Signing Keysで署名したJWTを発行します。
+オンライン認証はメールアドレスを使わない「ユーザー名＋パスワード」方式です。Supabase Authのメールログインは使用せず、Edge FunctionがパスワードをPBKDF2-SHA256（310,000回）でハッシュ化し、JWTと更新セッションを発行します。
 
-### 既存プロジェクトの移行
+### CLIを使わない初回設定
 
-1. SupabaseのSQL Editorで `username_auth_migration.sql` を一度だけ実行します。既存プロフィールのUUIDとフレンド・グループ・共有統計の関連付けを維持します。
-2. 管理できる端末でSupabase CLIを用意し、`supabase gen signing-key --algorithm ES256` でES256署名鍵を生成します。秘密鍵JWKはリポジトリ外の安全な場所に保存します。
-3. Supabase Dashboardの **Authentication → JWT Signing Keys** で新しい署名鍵を追加し、生成したJWKをインポートします。表示された `kid` を控え、**Rotate key** で有効化します。
-4. `supabase/functions/username-auth/index.ts` をEdge Function `username-auth` としてデプロイします。例：`supabase functions deploy username-auth --project-ref yibfbtfmzhmfkdmnstoi`
-5. Edge Function Secretsに以下を登録します。Supabaseが自動提供するProject URL・Publishable key・Secret keyはコード側で環境変数から取得するため、手動登録しません。
-   - `JWT_KEY_ID`（登録した署名鍵のkid）
-   - `JWT_PRIVATE_JWK`（秘密鍵JWKのJSON全文。GitHubには絶対に置かない）
-6. `supabase/config.toml` の設定を反映します。未ログイン状態の登録・ログインを受け付けるため、この関数のJWT事前検証は無効にします。関数内でPublishable key照合と入力検証を実施します。
-7. GitHub Pagesを再読み込みし、「フレンド」ページでユーザー名とパスワードを使って登録・ログインします。
+アカウントがまだ存在しない新規環境を前提とします。Supabase Dashboardとブラウザだけで設定できます。
 
-### 新規プロジェクトの構築
+1. Supabase Dashboardで対象プロジェクトを開き、**SQL Editor → New query** を選択します。
+2. GitHubの `supabase_setup.sql` の全文を貼り付けて実行します。
+3. 続けて `username_auth_migration.sql` の全文を別のNew queryに貼り付けて実行します。新規環境では必ずこの順番で一度ずつ実行してください。
+4. GitHub Pagesで [鍵生成ツール](keygen.html) を開き、「ES256鍵を生成」を押します。鍵はブラウザ内で生成され、外部へ送信されません。秘密鍵JSONをダウンロードし、GitHubにはアップロードしないでください。
+5. Supabase Dashboardの **Authentication → JWT Signing Keys** を開き、新しいES256署名鍵を追加します。鍵生成ツールが出力した秘密鍵JWK JSONをインポートし、登録した鍵の `kid` がツールの表示と一致することを確認します。その後、その鍵を有効化（Rotate key）します。既存の鍵を不用意に削除・失効させないでください。
+6. Supabase Dashboardの **Edge Functions** で `username-auth` という関数を作成します。**Via Editor** を選び、GitHubの `supabase/functions/username-auth/index.ts` の全文を貼り付けてDeployします。
+7. `username-auth` の **Verify JWT** をOFFにします。未ログイン状態の新規登録・ログインを受け付けるためです。関数内ではPublishable key照合、入力検証、レート制限を行います。
+8. Dashboardの **Edge Functions → Secrets** に次の2項目を登録します。
+   - `JWT_KEY_ID`：鍵生成ツールに表示された `kid`
+   - `JWT_PRIVATE_JWK`：ダウンロードした秘密鍵JSONの全文
+   秘密鍵はEdge Function Secretsにのみ登録し、GitHubや公開ファイルに含めないでください。
+9. GitHub Pagesを再読み込みし、「フレンド」ページでユーザー名とパスワードを使って新規登録します。
 
-1. `supabase_setup.sql` を実行します。
-2. 続けて `username_auth_migration.sql` を実行します。
-3. 上記のJWT署名鍵・Edge Function設定を行います。
+### Supabase設定の補足
 
-アプリに設定済みのProject URLとPublishable keyは公開用です。Secret keyとJWT秘密鍵はGitHubへ登録しないでください。
+- `SUPABASE_URL`、`SUPABASE_PUBLISHABLE_KEYS`、`SUPABASE_SECRET_KEYS` はSupabase Edge Functionsに自動提供されます。Secret keyはEdge Function内だけで使われ、ブラウザへ送信しません。
+- Supabaseの **Authentication → Providers → Email** はこの方式では使用しません。メール登録を有効にする必要はありません。
+- `supabase/config.toml` は `verify_jwt = false` を指定しています。Dashboardから直接作成した場合も、関数のVerify JWTをOFFにしてください。
+- 関数コードを更新した場合は、Dashboardの関数エディターに新しい全文を貼り付けて再Deployします。
+- 秘密鍵を紛失した場合は新しい鍵を生成してDashboardへ追加し、Edge Function Secretsの2項目を更新してから鍵を切り替えます。秘密鍵をGitHubへ置いて復旧しようとしないでください。
 
-### 旧メール認証アカウント
+### アカウント仕様と注意
 
-移行SQLは既存UUIDとプロフィールを保持しますが、旧パスワードのハッシュは移行できません。アプリの「旧メール認証アカウントの移行」から旧メールアドレス・旧パスワードで本人確認し、新しいパスワードを設定してください。これは移行時の一度だけ必要で、以後のログインにメールアドレスは使いません。移行対象者が残っている間はSupabaseのEmail Providerを有効にしておき、全員の移行完了後に不要なら無効化してください。
+- ユーザー名は半角英小文字・数字・アンダースコアの3〜20文字です。
+- パスワードは10〜128文字です。平文では保存せず、サーバー側でPBKDF2-SHA256によりハッシュ化します。
+- アクセストークンは15分、更新セッションは30日です。
+- ログイン・登録試行はユーザー名と接続元IPの組み合わせで15分あたり8回に制限します。
+- メールアドレスや電話番号を登録しないため、パスワードを忘れた場合のセルフサービス復旧はありません。忘れるとアカウントを回復できない可能性があります。
+- 内部IDはUUIDで発行し、フレンド関係・学習データの関連付けに使います。通常の画面では公開しません。
 
-## セキュリティ
+### セキュリティ確認
 
-- Content Security Policy（CSP）で、スクリプト・スタイル・通信先などを制限しています。Supabase以外への外部通信は許可していません。
-- Referrer Policyを設定し、外部サイトへの遷移時に送信する参照元情報を制限しています。
-- Supabaseの公開用Publishable keyのみをブラウザで使用します。Secret key・service_role key・VAPID秘密鍵などをHTMLやGitHubに含めないでください。
-- データベース側ではRLSを有効化し、ユーザー単位のアクセス制御を行います。
-- CSPのインラインスクリプト許可は、単一HTML構成を維持するための互換設定です。CSPだけでXSSを完全に防げるわけではありません。入力値のエスケープ、SQL権限、RLS、SupabaseのAuth設定を併せて維持してください。
-- パスワードはPBKDF2-SHA256でハッシュ化し、平文保存しません。アクセストークンは15分、更新セッションは30日です。
-- 認証用テーブルはRLSを有効化し、anon/authenticatedから直接アクセスできないようにします。Edge FunctionのみがSecret keyで操作します。
-- メールアドレスを使わないため、パスワードを忘れた場合のセルフサービス復旧はありません。
-- 公開前にSupabaseのSecurity Advisorと複数アカウントでのアクセス制御を検証してください。
+- 認証用テーブルはRLSを有効にし、anon/authenticatedから直接アクセスできないようにします。Edge FunctionだけがSecret keyで操作します。
+- 公開用Publishable keyだけをHTMLで使用します。Secret key・JWT秘密鍵をHTMLやGitHubに含めないでください。
+- 初回登録後、別のユーザー名でもう1アカウント作成し、フレンド検索・申請・承認・ブロック・共有・ランキング・グループ・クラウドバックアップを確認してください。
+- SupabaseのSecurity Advisorを確認し、他人の非公開データを読み書きできないことを検証してから一般公開してください。
 
 バージョン履歴は [version.md](version.md) を参照してください。
