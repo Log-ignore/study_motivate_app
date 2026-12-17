@@ -50,6 +50,7 @@ jobs:
             echo "通知対象となる状態変化はありません。"
             exit 0
           fi
+          BODY="${BODY:0:300}"
           PAYLOAD="$(jq -nc --arg title "$TITLE" --arg body "$BODY" '{action:"automation_broadcast",title:$title,body:$body}')"
           curl --fail-with-body --silent --show-error \
             -X POST "https://yibfbtfmzhmfkdmnstoi.supabase.co/functions/v1/push-notifications" \
