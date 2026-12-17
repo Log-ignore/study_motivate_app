@@ -170,19 +170,19 @@
 - 共有範囲の説明を新規登録画面と設定画面へ配置し、フレンド画面から削除。
 - ダッシュボードの今日の学習時間と目標カードの説明重複を解消し、「今日の予定」を「学習計画」に統一。
 - ホワイトボードは最大82vh/960px（モバイルは75vh/70vh）、coalesced pointer eventsとquadraticCurveToで線を平滑化。ストローク上限2000点は維持。
-- ファビコンは実在するリポジトリ直下の `favion_new.png` を参照。`fa/favion_new.png` はGitHub上で404だったため、存在する同名ファイルを利用。
+- ファビコンは `fa/favion_new.png` を参照。
 
 ### Presence・プライバシー
 - 新規SQL `supabase/presence_migration.sql` は `user_presence` を作成し、直接のテーブル権限を `anon` / `authenticated` から剥奪。書込み・読取りはSecurity Definer RPCのみ。
 - `touch_user_presence` と `clear_user_presence` は `auth.uid()` の本人行だけを操作。
-- `get_visible_user_presence` は本人、承認済みフレンド、同一グループメンバーに限り状態を返す。任意の他ユーザーIDを指定しても関係がなければ返さない。管理者フラグによる除外はしない。
+- `get_visible_user_presence` は本人、承認済みフレンド、同一グループメンバーに状態を返す。管理者は管理者アカウント一覧の用途に限り全ユーザーの状態を取得できる。照会ID数は最大500件。
 - ブラウザは45秒ごと、タブ復帰時、ネットワーク復帰時に更新。120秒以内のheartbeatをオンラインと判定。ログアウト時は自分の行を削除。
 - ブラウザを強制終了した場合は削除できないため、120秒後に自動的にオフライン扱いになる。
 
 ### 適用
 - Supabase SQL Editorで `supabase/presence_migration.sql` を一度実行。
 - Edge Functionの変更は不要。既存の独自JWTに含まれる `sub` を `auth.uid()` として利用する。
-- ファビコンとService Workerのキャッシュ名を更新。`APP_VERSION` / `app-status.json` / `version.md` / Service Workerを1.3.3に統一。
+- ファビコンは `fa/favion_new.png` を使用。`APP_VERSION` / `app-status.json` / `version.md` / Service Workerを1.3.4に統一。
 
 
 ## 1.3.4 UI・通知・オンライン表示修正（2026-12-17）
@@ -196,3 +196,9 @@
 - Supabase SQL: `supabase/presence_migration.sql` を再実行し、管理者による全アカウントのオンライン状態取得を反映する。
 - Supabase Edge Functionの変更なし。再Deploy不要。
 - Supabase実環境、複数アカウントでのオンライン表示、Push実配信、ホワイトボードの実機描画は未実行。GitHub Pagesでの動作確認が必要。
+
+
+### Presence SQLの最終仕様
+- `supabase/presence_migration.sql` は管理者による全アカウント状態の照会を許可し、一般利用者は本人・承認済みフレンド・同一グループメンバーのみ照会可能。
+- `p_user_ids` は最大500件に制限。テーブルへの直接アクセス権は付与せず、Security Definer RPC経由に限定。
+- 1.3.3版のSQLを適用済みの場合も、1.3.4版を再実行して関数定義を更新する。
