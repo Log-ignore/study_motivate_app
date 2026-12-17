@@ -138,6 +138,20 @@ grant execute on function public.get_site_analytics() to service_role;
 -- Supabase SQL Editorで一度実行してください。
 begin;
 
+-- 拡張機能の有効化はSQL内で行わず、Supabase DashboardのIntegrationsから行ってください。
+-- pg_cron: Integrations -> Cron で有効化
+-- pg_net: Database -> Extensions で有効化
+do $preflight$
+begin
+  if not exists(select 1 from pg_catalog.pg_extension where extname='pg_cron') then
+    raise exception 'pg_cronが未有効です。Supabase DashboardのIntegrations -> Cronから有効化してから再実行してください。';
+  end if;
+  if not exists(select 1 from pg_catalog.pg_extension where extname='pg_net') then
+    raise exception 'pg_netが未有効です。Supabase DashboardのDatabase -> Extensionsから有効化してから再実行してください。';
+  end if;
+end;
+$preflight$;
+
 alter table public.profiles
   add column if not exists notify_friend_study boolean not null default false;
 
@@ -242,8 +256,6 @@ revoke all on function public.claim_motivation_notification(uuid,date,text) from
 grant execute on function public.claim_motivation_notification(uuid,date,text) to service_role;
 
 -- 20:30 JST（11:30 UTC）に毎日実行。既存のPush用Vault secretを再利用します。
-create extension if not exists pg_cron;
-create extension if not exists pg_net with schema extensions;
 select cron.unschedule(jobid) from cron.job where jobname='study-motivate-streak-risk';
 select cron.schedule('study-motivate-streak-risk','30 11 * * *',$cron$
   select net.http_post(
