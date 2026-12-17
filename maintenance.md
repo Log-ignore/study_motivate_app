@@ -108,6 +108,7 @@
 
 
 ## 通知予約・テンプレート・ホワイトボード（2026-12-17 / v1.2.3）
+- 「送信テスト」テンプレートは管理者本人の購読端末だけに送信し、全利用者への誤送信を防止。予約通知では送信テストテンプレートを適用不可。
 - 管理者一斉通知に定型テンプレート（リリース、メンテナンス開始、完了、送信テスト）と端末保存の独自テンプレートを追加。テンプレートは入力欄へ反映するだけで、送信前確認は従来どおり維持。
 - 通知予約：'scheduled_push_notifications'をservice_role専用で管理。管理者step-up JWTで作成・一覧・取消を認証。予約日時は1分後〜365日、タイトル60文字、本文300文字。
 - 'pg_cron'を毎分実行し、'pg_net'でEdge Function 'dispatch_scheduled'を呼び出す。Cron用秘密値はVaultで生成し、SQL結果をEdge Function Secret 'PUSH_CRON_SECRET'へ設定。Edge Functionは'claim_due_scheduled_push_notifications'の'FOR UPDATE SKIP LOCKED'により同時実行での二重取得を防止。送信失敗は5分後に最大3回まで再試行。
