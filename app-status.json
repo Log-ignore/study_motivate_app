@@ -1,5 +1,5 @@
 {
-  "version": "1.4.0",
+  "version": "1.4.1",
   "maintenance": false,
-  "message": "Study Motivate 1.4.0：共有ホワイトボードの同時編集時に変更内容を統合し、上書き消失を防止しました。"
+  "message": "Study Motivate 1.4.1：プッシュ通知の配信・表示・全体お知らせの閲覧権限を修正しました。"
 }
