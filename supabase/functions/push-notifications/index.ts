@@ -138,15 +138,17 @@ if(!subscriptions?.length)return out({ok:true,candidates:candidates.length,sent:
 webpush.setVapidDetails(VAPID_SUBJECT,VAPID_PUBLIC_KEY,VAPID_PRIVATE_KEY);
 const byUser=new Map(profiles.map((x:any)=>[x.id,x]));
 let sent=0,failed=0,skipped=0,expired:string[]=[];
-for(const row of subscriptions){
-const {data:claimed,error:claimError}=await db.rpc("claim_motivation_notification",{p_user_id:row.user_id,p_event_date:today,p_event_type:"streak_risk"});
+for(const profile of profiles){
+const {data:claimed,error:claimError}=await db.rpc("claim_motivation_notification",{p_user_id:profile.id,p_event_date:today,p_event_type:"streak_risk"});
 if(claimError)throw claimError;
 if(claimed!==true){skipped++;continue}
-const p:any=byUser.get(row.user_id),name=String(p?.display_name||p?.username||"");
+const userRows=subscriptions.filter((row:any)=>row.user_id===profile.id);
+for(const row of userRows){
 try{
-await webpush.sendNotification(row.subscription,JSON.stringify({title:"連続記録を守りましょう",body:"昨日までの学習を今日もつなげましょう。今日はまだ30分に達していません。",url:"./",tag:"study-motivate-streak-risk-"+row.user_id+"-"+today}));
+await webpush.sendNotification(row.subscription,JSON.stringify({title:"連続記録を守りましょう",body:"昨日までの学習を今日もつなげましょう。今日はまだ30分に達していません。",url:"./",tag:"study-motivate-streak-risk-"+profile.id+"-"+today}));
 sent++;
 }catch(e:any){failed++;if(e?.statusCode===404||e?.statusCode===410)expired.push(row.endpoint)}
+}
 }
 if(expired.length){const {error:cleanupError}=await db.from("push_subscriptions").delete().in("endpoint",expired);if(cleanupError)console.error("expired streak push subscription cleanup",cleanupError)}
 return out({ok:true,candidates:candidates.length,sent,failed,skipped,removed:expired.length},failed?503:200);
