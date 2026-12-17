@@ -144,4 +144,5 @@
 - 新規SQL `supabase/test_push_reminders_migration.sql` をSupabase SQL Editorで一度実行する。既存のVault secret `study_motivate_push_cron_secret` / Edge Function Secret `PUSH_CRON_SECRET` を再利用する。新しいSecretの追加は不要。
 - `supabase/functions/push-notifications/index.ts` を最新版へ全置換して再Deployする。Verify JWTはOFFのまま（関数内でJWTとCron secretを検証）。`username-auth` の再Deployは不要。
 - `app-status.json` と `APP_VERSION` を1.7.0へ更新。ヒント相当の「ガイド・報告」本文とリリースノートを現行仕様に合わせて更新。
+- `sw.js` のキャッシュ名を `study-motivate-shell-v1.7.0` へ更新し、旧キャッシュを既存のactivate処理で削除する。
 - 要実機確認：SQL移行後にテスト通知を登録し、次回08:00 JSTの配信、Push購読なしのユーザーがエラーにならずスキップされること、同日二重配信防止、学習時間修正の境界・重複拒否、フレンド共有時のメモ表示。
