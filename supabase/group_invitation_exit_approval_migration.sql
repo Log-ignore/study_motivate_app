@@ -19,6 +19,38 @@ create index if not exists group_action_requests_recipient_idx
   on public.group_action_requests(recipient_id,status,created_at desc);
 create index if not exists group_action_requests_group_idx
   on public.group_action_requests(group_id,status,created_at desc);
+
+-- 同時送信で同じ申請が重複しないよう、既存の重複pendingを整理して一意制約を追加する。
+with ranked as (
+  select id,row_number() over(partition by group_id,requester_id,recipient_id order by created_at,id) as rn
+  from public.group_action_requests
+  where action_type='invite' and status='pending'
+)
+update public.group_action_requests r
+set status='cancelled',responded_at=now()
+from ranked x where r.id=x.id and x.rn>1;
+
+with ranked as (
+  select id,row_number() over(partition by group_id,requester_id order by created_at,id) as rn
+  from public.group_action_requests
+  where action_type='exit' and status='pending'
+)
+update public.group_action_requests r
+set status='cancelled',responded_at=now()
+from ranked x where r.id=x.id and x.rn>1;
+
+update public.app_notices n
+set source_key='group-action-processed:'||r.id::text
+from public.group_action_requests r
+where r.status='cancelled'
+  and n.source_key in ('group-action:invite:'||r.id::text,'group-action:exit:'||r.id::text);
+
+create unique index if not exists group_action_requests_pending_invite_unique
+  on public.group_action_requests(group_id,requester_id,recipient_id)
+  where action_type='invite' and status='pending';
+create unique index if not exists group_action_requests_pending_exit_unique
+  on public.group_action_requests(group_id,requester_id)
+  where action_type='exit' and status='pending';
 alter table public.group_action_requests enable row level security;
 revoke all on public.group_action_requests from public,anon,authenticated;
 
