@@ -208,7 +208,7 @@ GitHub Pagesではリポジトリ直下の index.html から起動します。�
 - 管理者権限を持つアカウントにのみ「管理者機能」タブを表示します。アカウント管理、受信報告、全利用者向け通知の送信はこのタブに集約しています。管理操作には管理者パスワードによる再認証が必要です。
 - 新規登録フォームで、この端末のプッシュ通知を登録時に有効化するか選択できます。選択時は登録ボタン操作中にブラウザ通知許可を求め、登録成功後にPush購読を作成します。
 - カウントダウンタイマーは残り5分・1分・終了時に、購読済みのアカウントへ通知します。タイマー処理はブラウザ上で動作するため、アプリのページを閉じた場合やブラウザが完全終了した場合は通知時刻を保証できません。
-- `app-status.json` のメンテナンス開始・終了やバージョン更新をGitHub Actionsで検知し、Push購読者へ自動通知します。これを利用するにはSupabase Edge Function SecretとGitHub Actions Secretに同じ `PUSH_AUTOMATION_SECRET` を登録してください。
+- `app-status.json` のメンテナンス開始・終了はGitHub Actionsから自動通知します。通常のバージョン更新ではPush通知を送信しません。大きな改善を含むリリースだけ通知する場合は、`app-status.json` の `push_release_version` に同じファイルの `version` と同じ値を設定します。小規模更新では空文字のままにします。通知はSupabase Edge Function経由でPush購読者へ配信されます。
 - アップデート開始時は `app-status.json` の `maintenance` を `true` にしてコミットし、作業完了後は新しい `version` に更新して `maintenance:false` に戻してコミットします。開始・完了をそれぞれ一度だけ通知します。
 
 
@@ -216,7 +216,7 @@ GitHub Pagesではリポジトリ直下の index.html から起動します。�
 1. Supabase Dashboard → Edge Functions → Secretsに `PUSH_AUTOMATION_SECRET` を登録。
 2. GitHubリポジトリ Settings → Secrets and variables → Actions → New repository secretにも同じ値を `PUSH_AUTOMATION_SECRET` として登録。
 3. `push-notifications` Edge Functionを最新版の `supabase/functions/push-notifications/index.ts` で再Deployする（Verify JWTはOFF）。
-4. 以後、`app-status.json` のメンテナンス開始・終了、またはバージョン更新をコミットすると自動通知される。
+4. 以後、メンテナンス開始・終了は自動通知されます。バージョン更新通知は `push_release_version` と `version` が一致するリリースだけ送信されます。
 
 タイマー通知はカウントダウン中にページのJavaScriptが動作していることが前提です。ブラウザを完全終了しても指定時刻に送るサーバー予約型タイマー通知ではありません。
 
