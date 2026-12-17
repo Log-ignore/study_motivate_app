@@ -89,14 +89,14 @@ GitHub Pagesではリポジトリ直下の index.html から起動します。�
 1. SupabaseのSQL Editorで `username_auth_migration.sql` を一度だけ実行します。既存プロフィールのUUIDとフレンド・グループ・共有統計の関連付けを維持します。
 2. Supabase Dashboardの **Authentication → JWT Signing Keys** でES256署名鍵を作成し、公開鍵をプロジェクトに登録します。秘密鍵は外部に公開しないでください。
 3. `supabase/functions/username-auth/index.ts` をEdge Function `username-auth` としてデプロイします。
-4. Edge Function Secretsに以下を登録します。
+5. Edge Function Secretsに以下を登録します。
    - `SUPABASE_URL`
    - `SUPABASE_PUBLISHABLE_KEY`
    - `SUPABASE_SECRET_KEY`
    - `JWT_KEY_ID`（Supabaseに登録した署名鍵のkid）
-   - `JWT_PRIVATE_JWK`（秘密鍵を含むJWK。GitHubには絶対に置かない）
-5. `supabase/config.toml` の設定を反映します。ログイン前の登録要求を受けるため、認証Edge Function自体のJWT事前検証は無効にし、関数内でPublishable keyの照合と入力検証を行います。
-6. GitHub Pagesを再読み込みし、「フレンド」ページでユーザー名とパスワードを使って登録・ログインします。
+   - `JWT_PRIVATE_JWK`（生成した秘密鍵JWKのJSON全文。GitHubには絶対に置かない）
+6. `supabase/config.toml` の設定を反映します。ログイン前の登録要求を受けるため、認証Edge Function自体のJWT事前検証は無効にし、関数内でPublishable keyの照合と入力検証を行います。
+7. GitHub Pagesを再読み込みし、「フレンド」ページでユーザー名とパスワードを使って登録・ログインします。
 
 ### 新規プロジェクトの構築
 
