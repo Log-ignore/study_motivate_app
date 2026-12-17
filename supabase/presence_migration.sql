@@ -1,4 +1,5 @@
--- Study Motivate 1.3.3: online presence
+-- Study Motivate 1.3.4: online presence
+-- Regular users see self, accepted friends and group members. Admins may view all accounts.
 -- Run after username_auth_migration.sql and the social/group migrations.
 create table if not exists public.user_presence (
   user_id uuid primary key references public.app_users(id) on delete cascade,
@@ -53,6 +54,7 @@ as $$
   select p.user_id, (p.last_seen_at >= now() - interval '120 seconds') as is_online
   from public.user_presence p
   where p.user_id = any(coalesce(p_user_ids, '{}'::uuid[]))
+    and cardinality(coalesce(p_user_ids, '{}'::uuid[])) <= 500
     and (
       p.user_id = auth.uid()
       or exists (
