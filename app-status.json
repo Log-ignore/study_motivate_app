@@ -1,10 +1,7 @@
 {
   "version": "1.9.7",
   "maintenance": false,
-  "message": "ver.1.9.7をリリースしました。プロフィールに学習記録カレンダーを追加しました。",
-  "release_notes": [
-    "プロフィールページに学習記録カレンダーを追加",
-    "公開設定に従って日別の学習時間を表示"
-  ],
+  "message": "",
+  "release_notes": [],
   "push_release_version": ""
 }
