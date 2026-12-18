@@ -77,7 +77,7 @@ begin
     from (
       select s.study_date,s.total_seconds,
         (
-          select coalesce(jsonb_agg(t.value - 'note'),'[]'::jsonb)
+          select coalesce(jsonb_agg(case when jsonb_typeof(t.value)='object' then t.value - 'note' - 'session_id' else '{}'::jsonb end),'[]'::jsonb)
           from jsonb_array_elements(
             case when jsonb_typeof(s.time_ranges)='array' then s.time_ranges else '[]'::jsonb end
           ) as t(value)
