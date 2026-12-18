@@ -270,3 +270,16 @@
 - `APP_VERSION` / `app-status.json` / Service Workerキャッシュを1.10.0へ更新。小規模保守更新のため `push_release_version` は空欄を維持。
 - Edge Functionの変更なし。既存の共有用 `time_ranges` JSONに残るメモを除去するため、`supabase/study_daily_stats_remove_memos_migration.sql` をSupabase SQL Editorで一度実行する。新規同期ではメモを送信しない。
 - 静的確認：ID重複なし、直接参照IDの欠落なし、旧Pushボタン参照なし、空データ削除処理なし、同期の日付正規化あり、共有同期へのメモ含有なし、バージョン番号の一致を確認。ブラウザ実機・Supabase接続・Push配信の実テストは未実施。
+
+
+## 2026-12-18 グループ新着表示・お知らせ整理・UI調整（v1.11.0）
+- 管理者端末のPush購読操作をトグルスイッチへ変更。通常設定画面と同じrefreshPushStatus()で購読状態を同期表示。
+- グループ一覧とダッシュボードに、最後に確認した時刻より新しい他メンバーのチャットがある場合「新着」マークを表示。既読時刻はアカウント別localStorageに保存。グループ詳細でチャットを読み込むと最新メッセージ時刻まで既読化。
+- sendGroupMessage()からgroup_message_event呼び出しを削除。Edge Function側でも同アクションを無効化し、グループチャットのPush・個別お知らせを作成しない。
+- 招待・退出申請は参加・承認に必要な既存のお知らせフローを維持。チャット新着通知とは分離。
+- お知らせ画面はバージョン更新を専用枠へ分離。通常お知らせは未読→既読、同一状態内は新しい順。更新告知だけを自動既読にする処理は維持。
+- PCではサイドメニューを独立スクロール化。幅900px以下ではモバイルナビへ戻す。
+- チャット入力欄は初期1行。maxlengthを外し、2000文字超過時のみ警告を表示。送信処理の2000文字上限は維持。
+- APP_VERSION / app-status.json / Service Workerキャッシュを1.11.0へ更新。更新Pushは送信しない。
+- Edge Function push-notificationsの変更をSupabaseへ再Deployすること。SQL migration不要。
+- 静的検証のみ。ブラウザ・Supabase・複数端末の実動作は未確認。
