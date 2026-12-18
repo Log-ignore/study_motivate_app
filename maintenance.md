@@ -468,8 +468,8 @@
 - v1.12.8最終検査：APP_VERSION更新後にインラインスクリプトSHA-256を再計算し、既知テストベクトル`abc`でハッシュ実装を再確認。SQLのJSON配列長チェックは型判定をCASE式に統一し、非配列JSONによる関数例外を回避。
 
 
-## v1.12.8 SQL構文修正（2026-12-18）
-- 利用者のSupabase SQL Editor実行時に、`merge_group_whiteboard`内の`IF CASE WHEN ... END THEN`がPL/pgSQL構文エラーになることを確認。
-- メモ件数・ストローク件数の上限判定を、配列以外の場合は空配列へ置き換えてから`jsonb_array_length`を評価する`IF COALESCE(jsonb_array_length(CASE ... END),0)>上限 THEN`形式へ変更。非配列入力でも例外にならず、上限チェックを維持する。
-- 1ストローク内の点数判定は`WHERE CASE`式であり今回の構文エラー箇所ではないため維持。
-- 修正SQLはGitHubへ反映済み。先の失敗したSQL実行はトランザクション内のためロールバックされている想定。Supabase SQL Editorで最新版の同じmigrationファイルを先頭から再実行する。実DBへの再実行成功は未確認。
+## v1.12.8 SQL検証処理の再修正（2026-12-18）
+- Supabase SQL Editorの実行エラー報告を受け、GitHubのmainブランチ上のmigration原文を再取得して内容を確認。報告されたエラー行の旧式 `IF CASE WHEN ...` はGitHub最新版には存在しなかった。
+- 原因を断定できない状態で利用者側のコピー操作だけに帰属させないよう、件数上限判定そのものをさらに単純化。メモ・ストローク件数は `jsonb_array_elements(CASE ... END)` の行数をサブクエリで数えてからIF判定する形式に変更し、問題として報告された `IF CASE WHEN` 構文を完全に排除。
+- 更新コミット：`84af80a01ca06e22f373efded5b2691a07154d95`。Supabase実環境での実行成功は未確認。
+- 今回のエラー位置がGitHub最新版と一致しなかったため、最新版SQLのraw URLを利用して全文を取り直す必要がある。SQL Editorで既存クエリの一部選択実行を避け、ファイル全体を実行する。
