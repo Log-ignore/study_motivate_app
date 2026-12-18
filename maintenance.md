@@ -1,3 +1,11 @@
+## v1.12.3 参加者端末のPush購読登録修正（2026-12-18）
+- 原因：Edge Functionのsubscribeアクションがdb.rpc('claim_push_subscription', ...)を呼び出していたが、既存migration・初期構築SQLに関数定義がなく、購読登録がDBエラーで失敗する状態だった。
+- 影響：購読情報がpush_subscriptionsへ保存されない参加者端末は、メンション・一斉通知・予約通知などのPush配信対象にならない。管理者端末に既存購読が残っている場合、管理者だけ受信できる状態になり得る。
+- 対応：supabase/v1_12_3_migration.sqlでPush購読テーブルを冪等に作成し、claim_push_subscription(uuid,text,jsonb)を追加。endpoint単位の原子的upsertとし、別アカウントが所有するendpointは更新せずfalseを返す。SECURITY DEFINER関数のsearch_pathは空に固定し、実行権限をservice_roleのみに限定。
+- supabase_setup.sqlにも同じテーブル・RPC定義を追加。Edge Functionの既存呼び出し仕様は変更しないため、push-notificationsの再Deployは不要。
+- SQL実行後、各参加者が自身の端末で通知を再度ONにし、購読登録を行う必要がある。既存のブラウザ購読が残っている場合も再度ONにする。
+- 静的確認：RPC呼び出しとSQL引数・戻り値、endpoint所有者保護、RLS・権限、バージョン・Service Workerキャッシュ・CSPハッシュを確認。実Supabase SQL実行・複数端末Push配信は未実施。
+
 # 保守メモ
 
 ## v1.12.2 メンション通知DB修正（2026-12-18）

@@ -5,11 +5,19 @@
 
 ## 現在のバージョン
 
-- **1.12.2**
+- **1.12.3**
 - 公開日：2026-12-18
-- 状態：GitHub反映済み・Supabase反映待ち（v1.12.2 SQLの実行とpush-notificationsの最新コードDeployが必要）
+- 状態：GitHub反映済み・Supabase反映待ち（v1.12.3 SQLの実行が必要）
 
 ## 変更履歴
+
+### 1.12.3 — 2026-12-18
+- Push購読登録処理が呼び出す `claim_push_subscription(uuid,text,jsonb)` RPCが既存SQLに定義されていなかった不具合を修正。
+- RPCを追加し、参加者端末の購読情報を登録・更新。別アカウントが所有するendpointは移転せず、競合として拒否する。
+- `push_subscriptions`のRLSを有効化し、一般ロールの権限を剥奪。RPC実行権限はservice_roleだけに限定。
+- `supabase/v1_12_3_migration.sql`を追加。SQL Editorで実行が必要。Edge Functionの変更はないため再Deploy不要。
+- `supabase_setup.sql`にもPush購読テーブルとRPC定義を追加。Push実配信・実端末登録は未検証。
+
 
 ### 1.12.2 — 2026-12-18
 - `app_notices_source_key_uidx`が部分一意インデックスだったため、PostgRESTの`upsert(..., {onConflict: 'source_key'})`から競合対象として推論できず、メンションお知らせ登録がDBエラーになる不具合を修正。
