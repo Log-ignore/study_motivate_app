@@ -7,7 +7,7 @@
 
 - **1.11.5**
 - 公開日：2026-12-18
-- 状態：公開版
+- 状態：GitHub反映済み・Supabase反映待ち
 
 ## 変更履歴
 
@@ -18,7 +18,7 @@
 - ホワイトボードに線をドラッグして消す消しゴムを追加。削除は既存の削除フラグ・更新時刻を使用し、共有ボードのマージとUndo/Redoに対応。
 - 学習内容登録画面から既存の教材登録フォームを呼び出し、保存後に新教材を今回の学習記録へ自動選択。
 - 左側ナビゲーションとお知らせページ見出しを「お知らせ」に戻し、上部の「アップデート・運営からのお知らせ／活動」切替は維持。
-- `APP_VERSION`、`app-status.json`、Service Workerキャッシュを1.11.5へ更新。`push_release_version`は空欄。初期構築用`supabase_setup.sql`にも配送履歴テーブルを追加。
+- `APP_VERSION`、`app-status.json`、Service Workerキャッシュを1.11.5へ更新。`push_release_version`は空欄。初期構築用`supabase_setup.sql`にも配送履歴テーブルを追加。 既存DBでは`supabase/group_mention_notifications_migration.sql`の実行と`push-notifications` Edge Functionの再Deployが完了してからメンション通知が有効になる。
 
 ### 1.11.4 — 2026-12-18
 - 活動一覧の取得項目に`source_key`を追加し、グループ招待・退出申請の操作ボタンが表示されない不具合を修正。
