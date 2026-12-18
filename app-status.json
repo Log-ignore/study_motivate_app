@@ -1,12 +1,11 @@
 {
-  "version": "1.12.4",
+  "version": "1.12.5",
   "maintenance": false,
-  "message": "メンションPush通知の送信失敗理由を記録・表示するよう改善しました。",
+  "message": "メンションPush通知の権限不足によるHTTP 500を修正しました。",
   "release_notes": [
-    "メンションPushの端末別送信失敗をEdge Functionログへ記録",
-    "HTTPステータス・Pushサービスの応答理由・送信先ホストをエラー応答へ追加",
-    "アプリ内お知らせ成功とPush送信失敗を区別し、画面に原因を表示",
-    "期限切れ購読の削除と全端末失敗時の再試行マーカー解除を維持"
+    "push-notificationsがメンション元メッセージを取得できない権限設定を修正",
+    "service_roleにgroup_messagesのSELECT権限を付与するSQLマイグレーションを追加",
+    "一般ユーザーの権限・RLSポリシーは変更せず、通知処理に必要な読み取り権限だけを追加"
   ],
   "push_release_version": ""
 }
