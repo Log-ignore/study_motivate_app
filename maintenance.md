@@ -419,3 +419,12 @@
 - Edge Functionのコード変更はないため再Deploy不要。SQL適用後、グループチャットでメンションを送り、アプリ内お知らせとPush配信を確認する。
 - ガイド・報告（旧ヒント相当）の利用者向け機能説明に変更はないため、本文の変更なし。
 - 実SupabaseへのSQL適用とPush配信は未実施。GitHub上のSQL追加だけで修正完了とは扱わない。
+
+
+## v1.12.6 緊急修正（2026-12-18）
+- v1.12.5でCSPのSHA-256ハッシュを誤って設定したため、インラインJavaScript全体がブラウザに拒否され、ボタン操作・認証セッション復元を含むアプリ初期化が停止した。
+- v1.12.6ではCSPを `script-src 'self' 'unsafe-inline'` に変更してJavaScriptを復旧。APP_VERSIONとService Workerキャッシュ名を1.12.6へ更新。
+- v1.12.5のgroup_messagesへのservice_role SELECT権限SQLは維持。
+- CSPのunsafe-inlineは暫定措置。次回、正しいハッシュまたはnonce方式へ戻す。
+- 実ブラウザでのログイン・全ボタン操作の実機確認は未実施。ユーザー側でページ再読み込み後に確認が必要。
+- ヒント相当の利用者向け機能説明に変更なし。
