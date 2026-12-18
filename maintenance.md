@@ -351,3 +351,6 @@
 - ガイド・報告を現行仕様へ更新。通常チャットの新着通知は停止したまま、明示的なメンションは通知される旨を追加。
 - 追加監査でCSPがブロックする既存のユニット削除インライン`onclick`をイベント委譲へ変更。CSPハッシュを再計算。
 - 検証：JavaScript構文、HTML ID重複、インラインイベント属性0件、CSPハッシュ、SQL migration、Edge Function再Deploy、Supabase Security Advisorを確認。実ブラウザの入力補完・描画操作・実端末Pushは別途実機検証が必要。
+
+- 追加精査で、消しゴム操作中にCtrl+Z／Ctrl+Shift+Zが割り込む競合を確認し、描画・メモ移動と同様に操作完了までUndo/Redoを抑止。`supabase_setup.sql`にもメンション配送履歴テーブルを追加し、新規DB構築時も機能要件を満たすよう整合。
+- Supabase接続ツールが内部エラーを返したため、現時点で新規migrationの適用とEdge Functionの再Deployは未確認。コード・SQLはGitHubへ反映済みだが、バックエンド反映完了とは扱わない。

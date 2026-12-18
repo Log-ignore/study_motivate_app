@@ -383,3 +383,15 @@ revoke all on function public.is_group_member(uuid,uuid) from public, anon;
 revoke all on function public.is_group_creator(uuid,uuid) from public, anon;
 revoke all on function public.is_blocked_between(uuid,uuid) from public, anon;
 revoke all on function public.can_view_shared_stats(uuid,uuid) from public, anon;
+
+
+-- v1.11.5: グループチャットの@メンションPush重複防止
+CREATE TABLE IF NOT EXISTS public.group_mention_push_events (
+ message_id uuid NOT NULL REFERENCES public.group_messages(id) ON DELETE CASCADE,
+ recipient_id uuid NOT NULL REFERENCES public.app_users(id) ON DELETE CASCADE,
+ created_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(message_id,recipient_id)
+);
+ALTER TABLE public.group_mention_push_events ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.group_mention_push_events FROM PUBLIC,anon,authenticated;
+GRANT ALL ON public.group_mention_push_events TO service_role;
