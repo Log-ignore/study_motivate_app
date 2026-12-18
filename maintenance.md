@@ -1,6 +1,7 @@
 # 保守メモ
 
 ## v1.12.2 メンション通知DB修正（2026-12-18）
+- APP_VERSION更新に伴い、index.htmlのインラインスクリプトSHA-256 CSPハッシュを再計算して一致を確認。
 - 原因：`app_notices_source_key_uidx`が`WHERE source_key IS NOT NULL`付きの部分一意インデックスで、PostgRESTの`upsert`が生成する`ON CONFLICT (source_key)`から一意制約として推論できなかった。
 - 影響：メンション通知の`app_notices.upsert`が失敗し、Edge Functionが500を返す。予約Pushの`source_key` upsertにも同じ問題があった。
 - 対応：`supabase/v1_12_2_migration.sql`で既存インデックスを削除し、`source_key`全体の通常一意インデックスを作成。PostgreSQLの通常一意インデックスはNULL値の複数登録を許容するため、既存のNULL行への影響なし。
