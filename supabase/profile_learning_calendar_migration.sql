@@ -1,6 +1,14 @@
--- プロフィールの学習記録カレンダー用に、直近730日の日別集計を取得できるようにします。
+-- プロフィールにダッシュボードと同じ週別・日別の学習時間帯カレンダーを表示します。
+-- 直近730日分の時間帯・教科を返します。学習メモは公開レスポンスから除外します。
 -- 既存の公開範囲・フレンド・グループ共有・ブロック判定を維持します。
 begin;
+
+alter table public.study_daily_stats
+  add column if not exists time_ranges jsonb not null default '[]'::jsonb;
+
+update public.study_daily_stats
+set time_ranges='[]'::jsonb
+where time_ranges is null or jsonb_typeof(time_ranges)<>'array';
 drop function if exists public.get_public_profile(uuid);
 create or replace function public.get_public_profile(p_user_id uuid,p_group_id uuid default null)
 returns jsonb
@@ -60,13 +68,24 @@ begin
     where user_id=p_user_id
       and study_date >= ((now() at time zone 'Asia/Tokyo')::date-6);
 
-    select coalesce(jsonb_agg(jsonb_build_object('study_date',d.study_date,'total_seconds',d.total_seconds) order by d.study_date), '[]'::jsonb)
+    select coalesce(jsonb_agg(jsonb_build_object(
+      'study_date',d.study_date,
+      'total_seconds',d.total_seconds,
+      'time_ranges',d.public_time_ranges
+    ) order by d.study_date), '[]'::jsonb)
     into v_daily
     from (
-      select study_date,total_seconds from public.study_daily_stats
-      where user_id=p_user_id
-        and study_date >= ((now() at time zone 'Asia/Tokyo')::date-729)
-      order by study_date
+      select s.study_date,s.total_seconds,
+        (
+          select coalesce(jsonb_agg(t.value - 'note'),'[]'::jsonb)
+          from jsonb_array_elements(
+            case when jsonb_typeof(s.time_ranges)='array' then s.time_ranges else '[]'::jsonb end
+          ) as t(value)
+        ) as public_time_ranges
+      from public.study_daily_stats s
+      where s.user_id=p_user_id
+        and s.study_date >= ((now() at time zone 'Asia/Tokyo')::date-729)
+      order by s.study_date
     ) d;
 
     select coalesce(jsonb_object_agg(subject_name,seconds),'{}'::jsonb)
