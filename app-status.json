@@ -1,11 +1,11 @@
 {
-  "version": "1.12.5",
+  "version": "1.12.6",
   "maintenance": false,
-  "message": "メンションPush通知の権限不足によるHTTP 500を修正しました。",
+  "message": "JavaScriptの実行制限を修正し、ボタン操作とログイン復元を復旧しました。",
   "release_notes": [
-    "push-notificationsがメンション元メッセージを取得できない権限設定を修正",
-    "service_roleにgroup_messagesのSELECT権限を付与するSQLマイグレーションを追加",
-    "一般ユーザーの権限・RLSポリシーは変更せず、通知処理に必要な読み取り権限だけを追加"
+    "Content-Security-Policyの誤ったスクリプトハッシュによりJavaScript全体が実行拒否される問題を修正",
+    "ボタン操作とSupabase認証セッションの復元を阻害するCSP設定を修正",
+    "v1.12.5のgroup_messages権限修正は維持"
   ],
   "push_release_version": ""
 }
