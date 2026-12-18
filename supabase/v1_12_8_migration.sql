@@ -146,19 +146,19 @@ BEGIN
   IF pg_column_size(p_board_data)>2097152 THEN
     RAISE EXCEPTION '共有ホワイトボードのデータは2MiB以下にしてください';
   END IF;
-  IF jsonb_typeof(p_board_data->'notes')='array'
-     AND jsonb_array_length(p_board_data->'notes')>500 THEN
+  IF CASE WHEN jsonb_typeof(p_board_data->'notes')='array'
+       THEN jsonb_array_length(p_board_data->'notes')>500 ELSE false END THEN
     RAISE EXCEPTION 'メモは500件までです';
   END IF;
-  IF jsonb_typeof(p_board_data->'strokes')='array'
-     AND jsonb_array_length(p_board_data->'strokes')>3000 THEN
+  IF CASE WHEN jsonb_typeof(p_board_data->'strokes')='array'
+       THEN jsonb_array_length(p_board_data->'strokes')>3000 ELSE false END THEN
     RAISE EXCEPTION 'ストロークは3000件までです';
   END IF;
   IF EXISTS (
     SELECT 1
     FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p_board_data->'strokes')='array' THEN p_board_data->'strokes' ELSE '[]'::jsonb END) st
-    WHERE jsonb_typeof(st.value->'points')='array'
-      AND jsonb_array_length(st.value->'points')>5000
+    WHERE CASE WHEN jsonb_typeof(st.value->'points')='array'
+      THEN jsonb_array_length(st.value->'points')>5000 ELSE false END
   ) THEN
     RAISE EXCEPTION '1ストロークあたりの点は5000件までです';
   END IF;

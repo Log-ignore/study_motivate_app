@@ -464,3 +464,5 @@
 - `APP_VERSION`、`app-status.json`、Service Workerキャッシュ、`version.md`を1.12.8へ更新。CSPは1.12.7で計算したSHA-256 hash方式を維持し、バージョン文字列変更後のスクリプトハッシュを再計算。
 - Edge Functionコード変更なし。再Deploy不要。Supabase SQL Editorで`supabase/v1_12_8_migration.sql`の実行が必要。
 - 実SupabaseへのSQL適用・複数ユーザー同時編集・RLS実アクセスは未確認。SQL実行後にグループメンバー／非メンバー／無効アカウントのアクセス境界を実環境で確認する。
+
+- v1.12.8最終検査：APP_VERSION更新後にインラインスクリプトSHA-256を再計算し、既知テストベクトル`abc`でハッシュ実装を再確認。SQLのJSON配列長チェックは型判定をCASE式に統一し、非配列JSONによる関数例外を回避。
