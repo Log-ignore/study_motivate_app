@@ -1,5 +1,13 @@
 # 保守メモ
 
+## v1.12.2 メンション通知DB修正（2026-12-18）
+- 原因：`app_notices_source_key_uidx`が`WHERE source_key IS NOT NULL`付きの部分一意インデックスで、PostgRESTの`upsert`が生成する`ON CONFLICT (source_key)`から一意制約として推論できなかった。
+- 影響：メンション通知の`app_notices.upsert`が失敗し、Edge Functionが500を返す。予約Pushの`source_key` upsertにも同じ問題があった。
+- 対応：`supabase/v1_12_2_migration.sql`で既存インデックスを削除し、`source_key`全体の通常一意インデックスを作成。PostgreSQLの通常一意インデックスはNULL値の複数登録を許容するため、既存のNULL行への影響なし。
+- Edge Functionのメンション検証・ブロック判定・重複防止ロジック自体は維持。`push-notifications`の最新コードをSupabaseへ再Deployする。`username-auth`は変更なし。
+- アカウント削除RPC・ホワイトボード描画／消去・タイマー／教材登録ロジックは今回変更していない。
+- 静的確認のみ。SQL実行、Supabase Edge Function実行、Push実配信は利用者側の反映後に確認が必要。
+
 ## v1.12.1 ホワイトボード消しゴム表示（2026-12-18）
 - 消しゴム選択中はボタンを赤系の高コントラスト表示にし、「消しゴム ON」と状態を明示する。
 - 切替時にホワイトボードの状態説明も更新。描画・消去・Undo/Redo・共有同期のデータ処理は変更しない。

@@ -5,11 +5,18 @@
 
 ## 現在のバージョン
 
-- **1.12.1**
+- **1.12.2**
 - 公開日：2026-12-18
-- 状態：GitHub反映済み・Supabase反映待ち（新規SQLとpush-notifications／username-auth再Deployが必要）
+- 状態：GitHub反映済み・Supabase反映待ち（v1.12.2 SQLの実行とpush-notificationsの最新コードDeployが必要）
 
 ## 変更履歴
+
+### 1.12.2 — 2026-12-18
+- `app_notices_source_key_uidx`が部分一意インデックスだったため、PostgRESTの`upsert(..., {onConflict: 'source_key'})`から競合対象として推論できず、メンションお知らせ登録がDBエラーになる不具合を修正。
+- `source_key`のNULLは通常のPostgreSQL一意インデックスでも複数行許容されるため、部分条件を外した通常の一意インデックスへ変更。メンション通知と予約Pushの両方を修正。
+- `supabase/v1_12_2_migration.sql`を追加。Supabase SQL Editorで実行が必要。`push-notifications`は最新GitHubコードを再Deploy。`username-auth`の変更はないため再Deploy不要。
+- Pushの実配信・実ブラウザでの動作は未検証。
+
 
 ### 1.12.1 — 2026-12-18
 - ホワイトボードの消しゴムボタンをON/OFFで明確に区別し、選択中は高コントラスト表示・状態ラベル・操作説明を表示。
