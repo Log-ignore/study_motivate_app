@@ -315,3 +315,26 @@
 - 予約Pushは端末別配送履歴を保存し、成功済み端末への重複送信を抑制。
 - SQL migration: supabase/security_stability_hardening_migration.sql。実行未確認。Edge Function変更はSupabase再Deployが必要。Deploy未確認。
 - 静的検証：JavaScript構文、ID重複、バージョン整合を確認。実ブラウザ・Supabase・Push・複数端末の実動作は未検証。
+
+
+## 2026-12-18 総合コード・セキュリティ監査と修正（v1.11.4）
+- `index.html`全文の静的監査：インラインJavaScript構文、HTML ID重複、動的HTML挿入、危険API、イベント・タイマー・非同期処理を確認。インラインイベント属性は0件。CSPの`script-src 'unsafe-inline'`を廃止し、単一インラインスクリプトのSHA-256ハッシュ許可へ変更。
+- 活動一覧の`loadNotices()`が`source_key`を取得していなかったため、グループ招待・退出申請の承認／辞退ボタンが表示されない不具合を修正。
+- 全データ初期化で古いタイマーintervalが残る問題を修正。タイマー状態の削除失敗を検知し、削除できない場合は初期化を中止。カウントダウン分数の変更も端末保存へ反映。
+- JSON／クラウド復元時はタイマー・入力・同期・通信・モーダル中の上書きを拒否。クラウド取得中のローカルデータ変更とアカウント切替も検出して復元を中止。
+- グループチャットで送信後の一覧再取得が失敗した際、送信済み画像を削除してしまう問題を修正。通信結果が不明な場合は画像を安易に削除しない。下書きの保存・削除失敗表示も修正。
+- 複数タブで同時に認証トークンを更新した際、古いタブが新しいrefresh tokenを消す競合を修正。別アカウントのセッションを誤って上書き・削除しないよう変更。
+- ブロック中でも`get_public_profile`・`get_friend_request_profiles`・`get_visible_user_presence`がプロフィール情報やオンライン状態を返す経路を修正。グループメンバー一覧でもブロック相手の共有状態は表示しない。
+- `profiles_read_self_or_friend`の内側サブクエリで`id`が`friend_requests.id`に解決され得る曖昧参照を`profiles.id`へ修正。
+- `group_members_leave_self`でオーナー自身が直接退出してグループを孤立させないよう制御。オーナーはグループ削除、メンバーは退出申請の導線を維持。
+- `friend_requests`のINSERT/UPDATE可能列を限定し、申請者・宛先・作成日時の改変を拒否するトリガー関数の直接EXECUTE権限を除去。
+- `create_profile_for_app_user`と`sync_app_username_from_profile`はトリガーとして動作することを確認した上で、PUBLIC/anon/authenticatedの直接EXECUTE権限を除去。
+- 共有時間帯JSONをDB側でも許可リスト化。開始・終了時刻、教科、塾区分、補正フラグ、時間帯だけを保持し、`session_id`・メモ・任意フィールドを除去。既存5行を確認し、メモ0行・session_id 0行。
+- 共有ホワイトボード統合関数の正規表現判定と数値CASTを段階的CASE式に変更。不正文字列を渡すテストで例外が発生しないことを確認。関連関数の`search_path`を空に固定。
+- 破損していた`security_stability_hardening_migration.sql`を一つのトランザクションに再構成し、Supabaseへ適用。予約Push配送履歴テーブルをRLS有効・ポリシーなし（service_role専用）で作成。
+- GitHubの`push-notifications`最新ソースとSupabase稼働版に差があったため、最新ソースを再Deploy。稼働版v18、グループチャット通知no-opを確認。
+- `study_daily_stats_remove_memos_migration.sql`は別途実行していない。同じ目的のデータ除去を新しい許可リスト型サニタイザーで実施し、DB上の残存件数0を確認。
+- Supabase Security Advisor：RLS有効・ポリシーなしの16テーブルは管理・認証・通知イベント等のservice_role専用テーブル。22個のSECURITY DEFINER関数はすべて`search_path=''`。意図したRPC公開と内部判定関数の公開範囲を引き続き確認対象とする。
+- Performance Advisor：RLS内の`auth.uid()`再評価、重複SELECTポリシー、未使用インデックス、未索引外部キーの警告を確認。今回、重複ポリシーは未変更。低ユーザー数では性能影響は限定的だが、今後の整理対象。
+- GitHub反映：主要コード・SQLは`4d9aac5987942a74d87e6d91af083f94e8951867`。初回Tree反映でバージョン情報4ファイルが欠落したため、メタデータ・保守記録は後続コミットで補完。今回の最終状態は複数コミットであり、単一コミットではない。
+- 実ブラウザ操作、実端末Push送信、複数端末の実同期、ブロック状態の実ユーザー間テストは未実施。静的・DBレベルの検証と実機検証は区別する。
