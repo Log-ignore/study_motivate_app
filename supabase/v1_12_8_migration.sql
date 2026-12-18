@@ -146,16 +146,16 @@ BEGIN
   IF pg_column_size(p_board_data)>2097152 THEN
     RAISE EXCEPTION '共有ホワイトボードのデータは2MiB以下にしてください';
   END IF;
-  IF COALESCE(jsonb_array_length(
+  IF (SELECT count(*) FROM jsonb_array_elements(
        CASE WHEN jsonb_typeof(p_board_data->'notes')='array'
          THEN p_board_data->'notes' ELSE '[]'::jsonb END
-     ),0)>500 THEN
+     )) > 500 THEN
     RAISE EXCEPTION 'メモは500件までです';
   END IF;
-  IF COALESCE(jsonb_array_length(
+  IF (SELECT count(*) FROM jsonb_array_elements(
        CASE WHEN jsonb_typeof(p_board_data->'strokes')='array'
          THEN p_board_data->'strokes' ELSE '[]'::jsonb END
-     ),0)>3000 THEN
+     )) > 3000 THEN
     RAISE EXCEPTION 'ストロークは3000件までです';
   END IF;
   IF EXISTS (
