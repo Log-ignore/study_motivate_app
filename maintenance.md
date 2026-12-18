@@ -1,5 +1,11 @@
 # 保守メモ
 
+## v1.12.1 ホワイトボード消しゴム表示（2026-12-18）
+- 消しゴム選択中はボタンを赤系の高コントラスト表示にし、「消しゴム ON」と状態を明示する。
+- 切替時にホワイトボードの状態説明も更新。描画・消去・Undo/Redo・共有同期のデータ処理は変更しない。
+- CSSとボタン表示のみの変更のため、Supabase SQLおよびEdge Functionの変更・再Deployは不要。
+
+
 ## 管理者アカウント管理（2026-12-17）
 - `supabase/admin_management_migration.sql` をSupabase SQL Editorで一度実行し、`app_users.is_admin` / `is_disabled` と管理操作監査ログを追加する。
 - 初回管理者はSQL Editorから既存ユーザーを指定して昇格する。ユーザー名を正確に指定し、更新対象が1件であることを先にSELECTで確認する。ブラウザ側から管理者権限を付与するAPIは設けない。
