@@ -7,7 +7,7 @@
 - パスワード再設定時はPBKDF2-SHA256でハッシュ化し、全refresh sessionを失効させる。既に発行済みのaccess JWTは最長15分有効なため、即時失効ではない。
 - アカウント停止時はログイン・refreshを拒否し、refresh sessionも失効させる。既存access JWTは最長15分有効。管理者アカウントと自分自身は停止できない。
 - 管理操作は `admin_audit_logs` に記録し、パスワードやトークンは記録しない。
-- アカウント削除は関連データのcascade影響が大きいため未実装。停止／再開で対応する。
+- アカウント削除はv1.12.0で実装。実行前に管理者再認証・対象ユーザー名確認を行い、関連データの削除とグループオーナー移譲をDBトランザクションで実施する。既存DBでは専用SQL migrationとEdge Function再Deployが必要。
 - Edge Functionの更新後はDashboardで `username-auth` を再Deployする。Verify JWTは従来どおりOFF（関数内でJWT検証）。JWT Signing KeysのRotateや削除は不要。
 
 
@@ -362,3 +362,20 @@
 - 教材登録時の教科自動選択を反映した後、インラインスクリプトのSHA-256 CSP値も再計算し、ソースと一致させた。
 
 - SHA-256値の生成処理を標準初期定数からの再計算方式に統一し、既知テストベクトル（abc）と実スクリプトのCSPハッシュ一致を確認。
+
+
+## 2026-12-18 v1.12.0 管理者アカウント削除・総合監査
+- `index.html`の管理者アカウント一覧に削除操作を追加。自分自身と他の管理者はUI上で削除対象にしない。Edge Functionでも再認証済み管理者・対象ID・対象の`is_admin`を再検証する。
+- 削除前に対象ユーザーが作成したグループをロックし、有効な残存メンバーのうち最も古く参加したユーザーへオーナーを移譲。移譲先がいないグループは`created_by`のON DELETE CASCADEで削除される。
+- `admin_reports`と`group_messages`は既存FKがON DELETE RESTRICTのためRPC内で先に削除。対象ユーザーの投稿が存在したグループIDをRPCから返し、Edge Functionが現所属・作成グループと合わせて`group-chat-images` Storageの画像を削除する。Storage削除失敗はアカウント削除自体を巻き戻さず、管理画面に警告表示。
+- `admin_audit_logs.target_user_id`をON DELETE SET NULLへ変更し、`target_username`を追加。`account_deleted`を監査アクションへ追加。削除操作の実行者・対象ユーザー名・日時は残し、削除対象ユーザー行へのFKは残さない。
+- `admin_delete_app_user(uuid,uuid)`は`SECURITY DEFINER`かつ`search_path=''`、実行権限はservice_roleのみ。PUBLIC/anon/authenticatedからEXECUTEを剥奪。Edge Functionは`requireAdminStepUp`で再認証を確認してからRPCを呼ぶ。
+- 新規SQL `supabase/v1_12_0_migration.sql`を追加。メンション配送履歴テーブル・source_key索引・アカウント削除用RPCを一括適用する。**Supabase SQL Editorでの実行は未実施**。`push-notifications`と`username-auth` Edge Functionの再Deployも未実施。
+- v1.11.5のメンション機能は既存の`group_mention_push_events`配送履歴・重複防止・ブロック判定を維持。メンションPushのバックエンド反映にはv1.12.0の統合SQL`supabase/v1_12_0_migration.sql`に配送履歴テーブルとsource_key索引も含めた。SQLは既存migration適用済みでも再実行可能。`push-notifications` Edge Function再Deployが必要。
+- v1.11.5の消しゴム（ストローク単位の削除・共有マージ・Undo/Redo）と学習内容登録画面からの新教材登録（既存教材登録フォームを呼び出し、保存後に今回の記録へ自動選択）は維持。新教材登録は既存の保存処理を使い、別の二重登録フォームは追加しない。
+- `validBackup()`が`manual`形式を拒否していたため、手動進捗教材のバックアップ復元を許可し、`manualProgress`が0〜100の有限数であることを検証。
+- 「ガイド・報告」に新規教材の登録手順とアカウント削除の影響・確認手順を追記。左側「お知らせ」と上部切替の現行仕様を維持。
+- `APP_VERSION`、`app-status.json`、`version.md`、Service Workerキャッシュを1.12.0へ更新。`push_release_version`は空欄。
+- 静的検証：JavaScript構文解析、ID重複、CSP SHA-256一致、インラインイベント属性、バックアップ形式検証、削除UI/API/RPCの接続を確認。実ブラウザ、Push実配信、Supabase SQL実行、Edge Function再Deploy、実アカウント削除は未実施。
+
+- アカウント削除はサーバー側のクラウドデータを対象とする。端末に保存された`studyMotivate.data.v2:user:<id>`等のlocalStorage、個人用ホワイトボードの端末キャッシュ、ダウンロード済みJSONバックアップは遠隔削除できない。削除確認画面・ガイドに明記し、必要に応じて本人が端末側で削除する。

@@ -35,6 +35,42 @@ if(b.action==="admin_status"){let actor=await requireAdmin(req);return out({is_a
 if(b.action==="admin_confirm_password"){let u=await verifySessionUser(req);if(!u.is_admin)return bad("管理者権限がありません。",403);if(typeof b.password!=="string"||b.password.length>128)return bad("パスワードを入力してください。",400);if(!await limit("admin-stepup-"+u.username,req))return bad("確認試行回数が上限に達しました。15分後に再試行してください。",429);let {data:user,error}=await db.from("app_users").select("password_hash").eq("id",u.id).maybeSingle();if(error)throw error;if(!user||!await verify(b.password,user.password_hash))return bad("管理者パスワードが違います。",401);let key=await importJWK(JWK,"ES256"),now=Math.floor(Date.now()/1000),token=await new SignJWT({purpose:"admin_step_up"}).setProtectedHeader({alg:"ES256",kid:KID,typ:"JWT"}).setIssuer(ISSUER).setAudience("admin-step-up").setSubject(u.id).setIssuedAt(now).setExpirationTime(now+300).sign(key);return out({token,expires_in:300});}
 if(b.action==="admin_list"){await requireAdminStepUp(req,b.admin_password_token);let query=db.from("app_users").select("id,username,display_name,created_at,is_disabled,is_admin").order("created_at",{ascending:false}).limit(500);let {data,error}=await query;if(error)throw error;let users=data||[],ids=users.map(x=>x.id),profiles=[];for(let i=0;i<ids.length;i+=200){let batch=ids.slice(i,i+200);if(batch.length){let {data:p,error:pe}=await db.from("profiles").select("id,username,display_name").in("id",batch);if(pe)throw pe;profiles.push(...(p||[]));}}let byId=new Map(profiles.map(p=>[p.id,p]));users=users.map(u=>({...u,username:byId.get(u.id)?.username||u.username,display_name:byId.get(u.id)?.display_name??u.display_name}));let q=typeof b.query==="string"?b.query.trim().toLowerCase():"";if(q.length>20)return bad("検索文字列が長すぎます。");if(q)users=users.filter(u=>String(u.username||"").toLowerCase().includes(q));return out({users});}
 if(b.action==="admin_reset_password"){let actor=await requireAdminStepUp(req,b.admin_password_token),id=String(b.user_id||""),p=b.password;if(!/^[0-9a-f-]{36}$/i.test(id)||!passOK(p))return bad("対象アカウントまたはパスワードの形式が不正です。");let {data:target,error:te}=await db.from("app_users").select("id,is_admin").eq("id",id).maybeSingle();if(te)throw te;if(!target)return bad("対象アカウントが見つかりません。",404);if(target.is_admin&&id!==actor)return bad("別の管理者のパスワードは変更できません。",403);let {error}=await db.from("app_users").update({password_hash:await hash(p)}).eq("id",id);if(error)throw error;let now=new Date().toISOString(),{error:se}=await db.from("auth_sessions").update({revoked_at:now}).eq("user_id",id).is("revoked_at",null);if(se)throw se;await adminAudit(actor,id,"password_reset");return out({ok:true});}
+if(b.action==="admin_delete_account"){
+ const actor=await requireAdminStepUp(req,b.admin_password_token),id=String(b.user_id||"");
+ if(!/^[0-9a-f-]{36}$/i.test(id))return bad("対象アカウントの指定が不正です。");
+ if(id===actor)return bad("自分自身のアカウントは削除できません。",400);
+ const {data:target,error:targetError}=await db.from("app_users").select("id,username,is_admin").eq("id",id).maybeSingle();
+ if(targetError)throw targetError;
+ if(!target)return bad("対象アカウントが見つかりません。",404);
+ if(target.is_admin)return bad("管理者アカウントは削除できません。",403);
+ const [{data:members,error:memberError},{data:owned,error:ownedError}]=await Promise.all([
+  db.from("group_members").select("group_id").eq("user_id",id),
+  db.from("study_groups").select("id").eq("created_by",id)
+ ]);
+ if(memberError)throw memberError;if(ownedError)throw ownedError;
+ const groupIds=new Set([...(members||[]).map(x=>x.group_id),...(owned||[]).map(x=>x.id)]);
+ const {data:deleted,error:deleteError}=await db.rpc("admin_delete_app_user",{p_actor_id:actor,p_target_id:id});
+ if(deleteError)throw deleteError;
+ if(!deleted?.ok)return bad("アカウント削除を完了できませんでした。",409);
+ for(const groupId of deleted.group_ids||[])groupIds.add(groupId);
+ let storageWarnings=0;
+ for(const groupId of groupIds){
+  let batches=0;
+  while(batches++<100){
+   const prefix=groupId+"/"+id;
+   const {data:objects,error:listError}=await db.storage.from("group-chat-images").list(prefix,{limit:1000,offset:0});
+   if(listError){storageWarnings++;break}
+   if(!objects?.length)break;
+   const paths=objects.filter(x=>x.name).map(x=>prefix+"/"+x.name);
+   if(!paths.length)break;
+   const {error:removeError}=await db.storage.from("group-chat-images").remove(paths);
+   if(removeError){storageWarnings++;break}
+   if(objects.length<1000)break;
+  }
+  if(batches>100)storageWarnings++;
+ }
+ return out({ok:true,username:target.username,storage_cleanup_warnings:storageWarnings});
+}
 if(b.action==="admin_set_disabled"){let actor=await requireAdminStepUp(req,b.admin_password_token),id=String(b.user_id||""),disabled=b.disabled;if(!/^[0-9a-f-]{36}$/i.test(id)||typeof disabled!=="boolean")return bad("対象アカウントまたは状態の指定が不正です。");if(id===actor&&disabled)return bad("自分自身のアカウントは停止できません。",400);let {data:target,error:te}=await db.from("app_users").select("id,is_admin").eq("id",id).maybeSingle();if(te)throw te;if(!target)return bad("対象アカウントが見つかりません。",404);if(target.is_admin)return bad("管理者アカウントは停止できません。",403);let {error}=await db.from("app_users").update({is_disabled:disabled}).eq("id",id);if(error)throw error;if(disabled){let {error:se}=await db.from("auth_sessions").update({revoked_at:new Date().toISOString()}).eq("user_id",id).is("revoked_at",null);if(se)throw se;}await adminAudit(actor,id,disabled?"account_disabled":"account_enabled");return out({ok:true});}
 return bad("Unknown action",400);
 }catch(e){if(e instanceof Response)return out({error:await e.text()},e.status);console.error("username-auth",e);return bad("認証処理でエラーが発生しました。設定と関数ログを確認してください。",500);}});
