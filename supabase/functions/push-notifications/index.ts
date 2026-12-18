@@ -14,7 +14,8 @@ Deno.serve(async req=>{if(req.method==="OPTIONS")return new Response(null,{statu
 try{
 if(b.action==="config"){if(!VAPID_PUBLIC_KEY)return bad("プッシュ通知の公開鍵が未設定です。",503);return out({public_key:VAPID_PUBLIC_KEY})}
 if(b.action==="subscribe"){const u=await verifyUser(req),sub=b.subscription;if(!sub||!validEndpoint(sub.endpoint)||typeof sub.keys?.p256dh!=="string"||sub.keys.p256dh.length>200||typeof sub.keys?.auth!=="string"||sub.keys.auth.length>100)return bad("購読情報が不正です。");const {data:claimed,error}=await db.rpc("claim_push_subscription",{p_user_id:u.id,p_endpoint:sub.endpoint,p_subscription:sub});if(error)throw error;if(claimed!==true)return bad("この通知先は別のアカウントに登録されています。",409);return out({ok:true})}
-if(b.action==="unsubscribe"){const u=await verifyUser(req),endpoint=String(b.endpoint||"");if(!endpoint.startsWith("https://"))return bad("購読先が不正です。");const {error}=await db.from("push_subscriptions").delete().eq("user_id",u.id).eq("endpoint",endpoint);if(error)throw error;return out({ok:true})}if(b.action==="group_message_event"){
+if(b.action==="unsubscribe"){const u=await verifyUser(req),endpoint=String(b.endpoint||"");if(!endpoint.startsWith("https://"))return bad("購読先が不正です。");const {error}=await db.from("push_subscriptions").delete().eq("user_id",u.id).eq("endpoint",endpoint);if(error)throw error;return out({ok:true})}if(b.action==="group_message_event")return out({ok:true,notificationsDisabled:true,sent:0,notices:0});
+if(b.action==="group_message_event"){
 const actor=await verifyUser(req),groupId=String(b.group_id||""),messageId=String(b.message_id||"");
 if(!/^[0-9a-f-]{36}$/i.test(groupId)||!/^[0-9a-f-]{36}$/i.test(messageId))return bad("グループまたはメッセージIDが不正です。");
 const {data:message,error:messageError}=await db.from("group_messages").select("id,group_id,sender_id").eq("id",messageId).maybeSingle();
