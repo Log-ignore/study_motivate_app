@@ -5,9 +5,18 @@
 
 ## 現在のバージョン
 
-- **1.12.4**
+- **1.12.5**
 - 公開日：2026-12-18
-- 状態：GitHub反映済み・Supabase反映待ち（v1.12.3 SQLの実行が必要）
+- 状態：GitHub反映済み・Supabase SQL実行待ち
+
+## 変更履歴
+
+### 1.12.5 — 2026-12-18
+- メンションPushのEdge Functionが `public.group_messages` を参照する際、`service_role` にSELECT権限がなくHTTP 500（PostgreSQL 42501）になる問題を修正。
+- `supabase/v1_12_5_migration.sql` を追加し、`service_role` に `public.group_messages` のSELECT権限だけを付与。一般ユーザーの権限・RLSポリシーは変更しない。
+- `supabase_setup.sql` にも同じ権限設定を反映。Supabase SQL Editorでmigrationの実行が必要。
+- Edge Functionの処理コード自体は変更していないため、SQL適用後の再Deployは不要。
+- Push実配信はSQL適用後に実機確認が必要。
 
 ## 変更履歴
 
