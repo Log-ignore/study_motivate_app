@@ -452,3 +452,15 @@
 - ガイド・報告：古い「ヒント」タブは存在せず、現行の「ガイド・報告」を確認。右ドラッグ移動を含むホワイトボード操作、タイマー、教材、学習分析、通知分類の説明は現行UIと一致。今回のCSP修正は利用者向け操作に変更なし。
 - 残る制約：この監査はGitHub上の静的コード・SQLレビュー。実ブラウザのCSP適用・全ボタン回帰、実SupabaseのRLS/GRANT/関数定義との一致、Edge Function稼働版のcommit一致、Push実配信、複数端末・同時編集の実動作は直接確認できない。DBに実行済みのmigration一覧も取得していないため、稼働DBの状態を保証しない。
 - 今回の変更：`index.html`のCSP hash、`version.md`の現在バージョン、`maintenance.md`の監査記録のみ。Edge Function・SQL・Service Worker・app-status.jsonに変更なし。Edge Function再Deploy、Supabase SQL実行は不要。
+
+
+## v1.12.8 共有ホワイトボードのDBアクセス制御修正（2026-12-18）
+- 追加監査で、アプリが参照・書き込みする`public.group_whiteboards`のCREATE TABLE定義がリポジトリ内の初期構築SQL・既存migrationに存在しないことを確認。既存DBでは別途作成されている可能性があるが、再構築可能性とRLS設定をソースから検証できない状態だった。
+- `supabase/v1_12_8_migration.sql`を追加。テーブルがない環境では作成し、既存テーブルがある環境では既存行を保持したままRLS・権限・ポリシーを再設定する。
+- `group_whiteboards`の読み取りは有効なグループメンバーに限定。クライアントからの直接INSERT/UPDATE/DELETEを禁止し、書き込みは`merge_group_whiteboard` RPCに限定。
+- RPCはSECURITY DEFINER・空search_pathで実装し、`auth.uid()`と`p_updated_by`の一致、グループ所属、アカウント有効状態をDB側で検証。フロントエンドから送るユーザーIDをそのまま信用しない。
+- `is_group_member`を更新し、`app_users.is_disabled=false`のユーザーのみグループメンバーとして扱う。これにより無効化済みアカウントの有効期限内access JWTによるグループ操作を拒否。
+- 共有ボードのJSONサイズを2MiB以下、メモ500件以下、ストローク3000件以下、各ストロークの点5000件以下に制限。既存クライアントの上限と整合。
+- `APP_VERSION`、`app-status.json`、Service Workerキャッシュ、`version.md`を1.12.8へ更新。CSPは1.12.7で計算したSHA-256 hash方式を維持し、バージョン文字列変更後のスクリプトハッシュを再計算。
+- Edge Functionコード変更なし。再Deploy不要。Supabase SQL Editorで`supabase/v1_12_8_migration.sql`の実行が必要。
+- 実SupabaseへのSQL適用・複数ユーザー同時編集・RLS実アクセスは未確認。SQL実行後にグループメンバー／非メンバー／無効アカウントのアクセス境界を実環境で確認する。
