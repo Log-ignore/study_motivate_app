@@ -268,5 +268,5 @@
 - 共有タイムラインの表示からメモを除外し、新しい同期データにもメモを含めない。学習メモ・教材名・ページ範囲・メールアドレスを共有しない旨を登録画面・設定画面・ガイドへ反映。
 - 通知種別（タイマー節目・連続記録・フレンド学習）と端末プッシュ購読、塾カレンダー表示・勉強時間算入、曜日別塾設定、学習状況共有、登録時通知設定をトグルスイッチ化。端末プッシュ購読の有無・ブラウザ通知許可状態を設定画面に表示。
 - `APP_VERSION` / `app-status.json` / Service Workerキャッシュを1.10.0へ更新。小規模保守更新のため `push_release_version` は空欄を維持。
-- SQL・Edge Functionの変更なし。Supabase SQL Editorでの追加実行は不要。
+- Edge Functionの変更なし。既存の共有用 `time_ranges` JSONに残るメモを除去するため、`supabase/study_daily_stats_remove_memos_migration.sql` をSupabase SQL Editorで一度実行する。新規同期ではメモを送信しない。
 - 静的確認：ID重複なし、直接参照IDの欠落なし、旧Pushボタン参照なし、空データ削除処理なし、同期の日付正規化あり、共有同期へのメモ含有なし、バージョン番号の一致を確認。ブラウザ実機・Supabase接続・Push配信の実テストは未実施。
