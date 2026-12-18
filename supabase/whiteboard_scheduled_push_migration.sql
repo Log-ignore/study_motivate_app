@@ -22,6 +22,21 @@ alter table public.scheduled_push_notifications enable row level security;
 revoke all on public.scheduled_push_notifications from public,anon,authenticated;
 grant all on public.scheduled_push_notifications to service_role;
 
+create table if not exists public.scheduled_push_deliveries (
+ scheduled_push_id uuid not null references public.scheduled_push_notifications(id) on delete cascade,
+ endpoint text not null,
+ status text not null check(status in ('sent','failed','expired')),
+ attempts integer not null default 0 check(attempts>=0),
+ last_error text,
+ created_at timestamptz not null default now(),
+ updated_at timestamptz not null default now(),
+ primary key(scheduled_push_id,endpoint)
+);
+create index if not exists scheduled_push_deliveries_status_idx on public.scheduled_push_deliveries(scheduled_push_id,status);
+alter table public.scheduled_push_deliveries enable row level security;
+revoke all on public.scheduled_push_deliveries from public,anon,authenticated;
+grant all on public.scheduled_push_deliveries to service_role;
+
 create or replace function public.claim_due_scheduled_push_notifications()
 returns setof public.scheduled_push_notifications
 language sql security definer set search_path = ''

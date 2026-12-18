@@ -274,12 +274,17 @@ alter table public.group_members enable row level security;
 
 drop policy if exists "profiles_read_self_or_friend" on public.profiles;
 create policy "profiles_read_self_or_friend" on public.profiles for select to authenticated
-using (id = auth.uid() or public.are_friends(auth.uid(),id)
-  or public.can_view_shared_stats(auth.uid(),id)
-  or exists(select 1 from public.friend_requests fr
-            where fr.status='pending' and
-              ((fr.requester_id=auth.uid() and fr.recipient_id=id)
-                or (fr.recipient_id=auth.uid() and fr.requester_id=id))));
+using (id = auth.uid() or (
+  not public.is_blocked_between(auth.uid(),id)
+  and (
+    public.are_friends(auth.uid(),id)
+    or public.can_view_shared_stats(auth.uid(),id)
+    or exists(select 1 from public.friend_requests fr
+              where fr.status='pending' and
+                ((fr.requester_id=auth.uid() and fr.recipient_id=id)
+                  or (fr.recipient_id=auth.uid() and fr.requester_id=id)))
+  )
+));
 drop policy if exists "profiles_update_self" on public.profiles;
 create policy "profiles_update_self" on public.profiles for update to authenticated
 using (id = auth.uid()) with check (id = auth.uid());

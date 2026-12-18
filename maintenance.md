@@ -303,3 +303,15 @@
 - 「ガイド・報告」に新しいお知らせ分類の説明を追加。旧分類名の説明が残っていないことを確認。
 - `APP_VERSION`、`app-status.json`、Service Workerキャッシュ名、`version.md`を1.11.2へ統一。`push_release_version`は空欄。
 - 静的検証：HTML内JavaScript構文、ID重複、タブ要素・イベント、旧分類名、バージョン整合、Service Workerの待機解除・キャッシュ削除順を確認。実ブラウザ、実際の更新待機・切替、タイマー復元、複数端末同期は未検証。
+
+
+## 2026-12-18 安定性・セキュリティ監査（v1.11.3）
+- タイマー開始時刻・経過時間・通知済み状態・学習内容入力をアカウント別に端末保存し、再起動後に復元。
+- Auth/Supabase REST/Storage/Push通信中、タイマー未登録、学習内容入力中、チャット下書き未保存、共有ボード未同期中は更新・ログアウト・アカウント切替を保留。
+- 認証更新のsingle-flight化。401/403以外の通信失敗でセッションを削除しない。保存済みJWTからユーザーIDを復元。
+- グループチャット下書きをアカウント・グループ別に保存。送信二重実行を防止。
+- 共有ホワイトボードのアカウント別キャッシュ、未同期状態復元、入力上限、削除履歴、Undo/Redo、決定的マージを改善。
+- 共有学習時間帯は許可リスト方式とし、session_id・note・任意フィールドを除去。重複セッションを抑止。
+- 予約Pushは端末別配送履歴を保存し、成功済み端末への重複送信を抑制。
+- SQL migration: supabase/security_stability_hardening_migration.sql。実行未確認。Edge Function変更はSupabase再Deployが必要。Deploy未確認。
+- 静的検証：JavaScript構文、ID重複、バージョン整合を確認。実ブラウザ・Supabase・Push・複数端末の実動作は未検証。

@@ -102,10 +102,12 @@ create table if not exists public.app_notices(
  title text not null check(char_length(title) between 1 and 80),
  body text not null check(char_length(body) between 1 and 2000),
  notice_type text not null default 'announcement' check(notice_type in ('announcement','report_reply','system')),
+ source_key text,
  related_report_id uuid references public.admin_reports(id) on delete set null,
  created_at timestamptz not null default now()
 );
 create index if not exists app_notices_created_idx on public.app_notices(created_at desc);
+create unique index if not exists app_notices_source_key_uidx on public.app_notices(source_key);
 create index if not exists app_notices_user_created_idx on public.app_notices(user_id,created_at desc);
 alter table public.app_notices enable row level security;
 revoke all on public.app_notices from public,anon,authenticated;

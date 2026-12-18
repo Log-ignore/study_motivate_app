@@ -20,7 +20,43 @@ if(b.action==="broadcast"){await verifyAdmin(req,b.admin_password_token);if(!VAP
 if(b.action==="scheduled_create"){const actor=await verifyAdmin(req,b.admin_password_token);const title=String(b.title||"").trim(),body=String(b.body||"").trim(),url=String(b.url||"./"),when=new Date(b.scheduled_at);if(!title||title.length>60||!body||body.length>300||!Number.isFinite(when.getTime())||when.getTime()<Date.now()+60000||when.getTime()>Date.now()+365*86400000||!(url==="./"||url==="/"))return bad("通知内容または送信日時を確認してください。");const {data:row,error}=await db.from("scheduled_push_notifications").insert({created_by:actor.id,title,body,url,scheduled_at:when.toISOString()}).select("id,title,body,scheduled_at,status").single();if(error)throw error;return out({ok:true,...row})}
 if(b.action==="scheduled_list"){await verifyAdmin(req,b.admin_password_token);const {data:rows,error}=await db.from("scheduled_push_notifications").select("id,title,body,url,scheduled_at,status,attempts,last_error,created_at").order("scheduled_at",{ascending:false}).limit(100);if(error)throw error;return out({notifications:rows||[]})}
 if(b.action==="scheduled_cancel"){await verifyAdmin(req,b.admin_password_token);const id=String(b.id||"");if(!/^[0-9a-f-]{36}$/i.test(id))return bad("予約IDが不正です。");const {data:rows,error}=await db.from("scheduled_push_notifications").update({status:"cancelled",updated_at:new Date().toISOString()}).eq("id",id).eq("status","scheduled").select("id");if(error)throw error;if(!rows?.length)return bad("予約が見つからないか、すでに送信処理が始まっています。",409);return out({ok:true})}
-if(b.action==="dispatch_scheduled"){const expected=Deno.env.get("PUSH_CRON_SECRET")||"",given=req.headers.get("x-cron-secret")||"";if(!expected||given!==expected)return bad("予約通知実行の認証に失敗しました。",401);if(!VAPID_PUBLIC_KEY||!VAPID_PRIVATE_KEY)return bad("VAPID鍵が未設定です。",503);webpush.setVapidDetails(VAPID_SUBJECT,VAPID_PUBLIC_KEY,VAPID_PRIVATE_KEY);const {data:due,error}=await db.rpc("claim_due_scheduled_push_notifications");if(error)throw error;let processed=0,sent=0,failed=0,expired:string[]=[];for(const item of due||[]){processed++;let ok=true,errors:string[]=[];const {data:rows,error:se}=await db.from("push_subscriptions").select("endpoint,subscription");if(se){ok=false;errors.push(se.message)}else{for(let i=0;i<(rows||[]).length;i+=25){const batch=rows!.slice(i,i+25);await Promise.all(batch.map(async row=>{try{await webpush.sendNotification(row.subscription,JSON.stringify({title:item.title,body:item.body,url:item.url||"./",tag:"study-motivate-scheduled-"+item.id}));sent++}catch(e:any){failed++;ok=false;errors.push(String(e?.message||"Push送信失敗").slice(0,120));if(e?.statusCode===404||e?.statusCode===410)expired.push(row.endpoint)}}))}}if(expired.length){await db.from("push_subscriptions").delete().in("endpoint",expired);expired=[]}const {error:ce}=await db.rpc("complete_scheduled_push_notification",{p_id:item.id,p_success:ok,p_error:errors.slice(0,3).join("; ")});if(ce)console.error("scheduled notification completion",item.id,ce);const {error:ne}=await db.from("app_notices").insert({user_id:null,title:item.title,body:item.body,notice_type:"announcement"});if(ne)console.error("scheduled push notice save failed",item.id,ne)}return out({ok:true,processed,sent,failed})}
+if(b.action==="dispatch_scheduled"){
+ const expected=Deno.env.get("PUSH_CRON_SECRET")||"",given=req.headers.get("x-cron-secret")||"";
+ if(!expected||given!==expected)return bad("予約通知実行の認証に失敗しました。",401);
+ if(!VAPID_PUBLIC_KEY||!VAPID_PRIVATE_KEY)return bad("VAPID鍵が未設定です。",503);
+ webpush.setVapidDetails(VAPID_SUBJECT,VAPID_PUBLIC_KEY,VAPID_PRIVATE_KEY);
+ const {data:due,error}=await db.rpc("claim_due_scheduled_push_notifications");if(error)throw error;
+ let processed=0,sent=0,failed=0;
+ for(const item of due||[]){
+  processed++;let ok=true,errors:string[]=[];
+  const {error:noticeError}=await db.from("app_notices").upsert({user_id:null,title:item.title,body:item.body,notice_type:"announcement",source_key:"scheduled-push:"+item.id},{onConflict:"source_key",ignoreDuplicates:true});
+  if(noticeError){ok=false;errors.push("お知らせ保存: "+String(noticeError.message||noticeError).slice(0,120))}
+  if(ok){
+   const {data:rows,error:subscriptionError}=await db.from("push_subscriptions").select("endpoint,subscription");
+   if(subscriptionError){ok=false;errors.push(subscriptionError.message)}
+   else for(const row of rows||[]){
+    const {data:previous,error:readError}=await db.from("scheduled_push_deliveries").select("status,attempts").eq("scheduled_push_id",item.id).eq("endpoint",row.endpoint).maybeSingle();
+    if(readError){ok=false;errors.push("送信履歴取得: "+String(readError.message||readError).slice(0,120));continue}
+    if(previous?.status==="sent"||previous?.status==="expired")continue;
+    const attempts=(Number(previous?.attempts)||0)+1;
+    try{
+     const rawUrl=String(item.url||"./"),safeUrl=/^(\/|\.\/)/.test(rawUrl)&&!rawUrl.startsWith("//")&&!rawUrl.includes("\\")&&!/^[a-z][a-z0-9+.-]*:/i.test(rawUrl)?rawUrl:"./";
+     await webpush.sendNotification(row.subscription,JSON.stringify({title:item.title,body:item.body,url:safeUrl,tag:"study-motivate-scheduled-"+item.id}));
+     const {error:writeError}=await db.from("scheduled_push_deliveries").upsert({scheduled_push_id:item.id,endpoint:row.endpoint,status:"sent",attempts,last_error:null,updated_at:new Date().toISOString()},{onConflict:"scheduled_push_id,endpoint"});
+     if(writeError){ok=false;errors.push("送信履歴保存: "+String(writeError.message||writeError).slice(0,120))}else sent++;
+    }catch(e:any){
+     failed++;const expired=e?.statusCode===404||e?.statusCode===410;
+     const {error:writeError}=await db.from("scheduled_push_deliveries").upsert({scheduled_push_id:item.id,endpoint:row.endpoint,status:expired?"expired":"failed",attempts,last_error:String(e?.message||"Push送信失敗").slice(0,300),updated_at:new Date().toISOString()},{onConflict:"scheduled_push_id,endpoint"});
+     if(writeError){ok=false;errors.push("失敗履歴保存: "+String(writeError.message||writeError).slice(0,120))}
+     if(expired){const {error:deleteError}=await db.from("push_subscriptions").delete().eq("endpoint",row.endpoint);if(deleteError){ok=false;errors.push("期限切れ購読削除: "+String(deleteError.message||deleteError).slice(0,120))}}else ok=false;
+    }
+   }
+  }
+  const {error:completeError}=await db.rpc("complete_scheduled_push_notification",{p_id:item.id,p_success:ok,p_error:errors.slice(0,3).join("; ").slice(0,800)});
+  if(completeError)console.error("scheduled notification completion",item.id,completeError);
+ }
+ return out({ok:true,processed,sent,failed});
+}
 if(b.action==="test_reminder_schedule"){
 const actor=await verifyUser(req),testId=String(b.test_id||""),enabled=b.enabled!==false;
 if(!testId||testId.length>80)return bad("テストIDが不正です。");

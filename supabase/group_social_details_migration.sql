@@ -35,7 +35,7 @@ begin
     raise exception 'グループ参加者のみ利用できます';
   end if;
   return query
-    select p.id,p.username,p.display_name,p.share_stats,gm.role
+    select p.id,p.username,p.display_name,coalesce(gm.share_stats_override,p.share_stats),gm.role
     from public.group_members gm
     join public.profiles p on p.id=gm.user_id
     where gm.group_id=p_group_id
@@ -59,7 +59,7 @@ begin
     from public.study_daily_stats s
     join public.group_members gm on gm.group_id=p_group_id and gm.user_id=s.user_id
     left join public.profiles p on p.id=s.user_id
-    where (s.user_id=auth.uid() or (p.share_stats=true and not public.is_blocked_between(auth.uid(),s.user_id)))
+    where (s.user_id=auth.uid() or (coalesce(gm.share_stats_override,p.share_stats)=true and not public.is_blocked_between(auth.uid(),s.user_id)))
       and (p_period_days=0 or s.study_date >= ((now() at time zone 'Asia/Tokyo')::date - (p_period_days-1)))
     group by s.user_id;
 end;
