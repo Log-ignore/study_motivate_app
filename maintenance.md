@@ -410,3 +410,12 @@
 - 静的検証：JavaScript構文解析、ID重複、CSP SHA-256一致、インラインイベント属性、バックアップ形式検証、削除UI/API/RPCの接続を確認。実ブラウザ、Push実配信、Supabase SQL実行、Edge Function再Deploy、実アカウント削除は未実施。
 
 - アカウント削除はサーバー側のクラウドデータを対象とする。端末に保存された`studyMotivate.data.v2:user:<id>`等のlocalStorage、個人用ホワイトボードの端末キャッシュ、ダウンロード済みJSONバックアップは遠隔削除できない。削除確認画面・ガイドに明記し、必要に応じて本人が端末側で削除する。
+
+
+## メンションPushのgroup_messages権限修正（v1.12.5 / 2026-12-18）
+- Supabase Edge Functionログで `code: 42501` / `permission denied for table group_messages` を確認。メンション通知処理がservice_roleで `public.group_messages` をSELECTする際のテーブル権限不足がHTTP 500の原因。
+- `supabase/v1_12_5_migration.sql` を追加し、`GRANT SELECT ON TABLE public.group_messages TO service_role;` のみを実行する。一般ロールの権限やRLSポリシーは変更しない。
+- `supabase_setup.sql` にも同じGRANTを追加し、新規構築時にも権限が揃うよう整合。
+- Edge Functionのコード変更はないため再Deploy不要。SQL適用後、グループチャットでメンションを送り、アプリ内お知らせとPush配信を確認する。
+- ガイド・報告（旧ヒント相当）の利用者向け機能説明に変更はないため、本文の変更なし。
+- 実SupabaseへのSQL適用とPush配信は未実施。GitHub上のSQL追加だけで修正完了とは扱わない。
