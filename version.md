@@ -11,6 +11,12 @@
 
 ## 変更履歴
 
+### 1.12.6 — 2026-12-18
+- v1.12.5で更新したContent-Security-PolicyのSHA-256ハッシュがインラインJavaScriptと一致せず、ブラウザがアプリのJavaScript実行を拒否する問題を修正。
+- スクリプト実行許可を復旧し、ボタンイベントおよびSupabase認証セッション復元を再び実行可能にした。
+- v1.12.5のgroup_messages権限SQLはそのまま維持。
+- CSPは暫定的にself + unsafe-inlineへ変更。動作復旧を優先したため、後続更新でnonce/hash方式へ戻す必要がある。
+
 ### 1.12.5 — 2026-12-18
 - メンションPushのEdge Functionが `public.group_messages` を参照する際、`service_role` にSELECT権限がなくHTTP 500（PostgreSQL 42501）になる問題を修正。
 - `supabase/v1_12_5_migration.sql` を追加し、`service_role` に `public.group_messages` のSELECT権限だけを付与。一般ユーザーの権限・RLSポリシーは変更しない。
