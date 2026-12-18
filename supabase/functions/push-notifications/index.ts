@@ -110,7 +110,7 @@ const memberIds=[...new Set((members||[]).map((x:any)=>x.user_id).filter(Boolean
 if(!memberIds.includes(actor.id))return bad("グループ参加者のみ通知を送信できます。",403);
 const bodyText=String(message.message||"");
 const mentioned=[...new Set([...bodyText.matchAll(/(?:^|[^A-Za-z0-9_])@([a-z0-9_]{3,20})(?![A-Za-z0-9_])/gi)].map((m:any)=>String(m[1]).toLowerCase()))].slice(0,20);
-if(!mentioned.length)return out({ok:true,mentions:0,notices:0,sent:0});
+if(!mentioned.length)return out({ok:true,mentions:0,notices:0,sent:0,failed:0});
 const [{data:profiles,error:profilesError},{data:group,error:groupError},{data:blocks,error:blocksError}]=await Promise.all([
  db.from("profiles").select("id,username,display_name").in("id",memberIds).in("username",mentioned),
  db.from("study_groups").select("name").eq("id",groupId).maybeSingle(),
@@ -119,7 +119,7 @@ const [{data:profiles,error:profilesError},{data:group,error:groupError},{data:b
 if(profilesError)throw profilesError;if(groupError)throw groupError;if(blocksError)throw blocksError;
 const blocked=new Set((blocks||[]).flatMap((x:any)=>x.blocker_id===actor.id?[x.blocked_id]:x.blocked_id===actor.id?[x.blocker_id]:[]));
 const targets=(profiles||[]).filter((p:any)=>p.id!==actor.id&&!blocked.has(p.id));
-if(!targets.length)return out({ok:true,mentions:0,notices:0,sent:0});
+if(!targets.length)return out({ok:true,mentions:0,notices:0,sent:0,failed:0});
 const targetIds=targets.map((x:any)=>x.id);
 const [{data:enabledUsers,error:enabledError},{data:subscriptions,error:subscriptionError},{data:actorProfile,error:actorProfileError}]=await Promise.all([
  db.from("app_users").select("id").in("id",targetIds).eq("is_disabled",false),
@@ -130,23 +130,35 @@ if(enabledError)throw enabledError;if(subscriptionError)throw subscriptionError;
 const enabledIds=new Set((enabledUsers||[]).map((x:any)=>x.id)),validTargets=targets.filter((x:any)=>enabledIds.has(x.id));
 const subsByUser=new Map<string,any[]>();for(const sub of subscriptions||[]){const list=subsByUser.get(sub.user_id)||[];list.push(sub);subsByUser.set(sub.user_id,list)}
 const actorName=String(actorProfile?.display_name||actorProfile?.username||"メンバー").slice(0,40),groupName=String(group?.name||"グループ").slice(0,40),preview=bodyText.replace(/\s+/g," ").slice(0,220);
-let notices=0,sent=0,failed=0,expired:string[]=[],pushUnavailable=false;
+let notices=0,sent=0,failed=0,expired:string[]=[],pushUnavailable=false,noSubscription=0;
+const failures:any[]=[];
 for(const target of validTargets){
  const title="グループチャットでメンションされました",noticeBody=actorName+"さんが「"+groupName+"」で@"+target.username+"さんにメンションしました。"+(preview?"\n"+preview:""),sourceKey="group-mention:"+messageId+":"+target.id;
  const {error:noticeError}=await db.from("app_notices").upsert({user_id:target.id,title,body:noticeBody.slice(0,1900),notice_type:"system",source_key:sourceKey},{onConflict:"source_key",ignoreDuplicates:true});
  if(noticeError)throw noticeError;notices++;
- const subs=subsByUser.get(target.id)||[];if(!subs.length)continue;
+ const subs=subsByUser.get(target.id)||[];if(!subs.length){noSubscription++;continue}
  if(!VAPID_PUBLIC_KEY||!VAPID_PRIVATE_KEY){pushUnavailable=true;continue}
  const {data:claim,error:claimError}=await db.from("group_mention_push_events").insert({message_id:messageId,recipient_id:target.id}).select("message_id").maybeSingle();
  if(claimError?.code==="23505")continue;if(claimError)throw claimError;if(!claim)continue;
  webpush.setVapidDetails(VAPID_SUBJECT,VAPID_PUBLIC_KEY,VAPID_PRIVATE_KEY);
  let recipientSent=0,recipientFailed=0;
  const payload=JSON.stringify({title:"グループチャットのメンション",body:(actorName+"さんが「"+groupName+"」であなたにメンションしました。").slice(0,260),url:"./",tag:"study-motivate-mention-"+messageId+"-"+target.id});
- for(const sub of subs){try{await webpush.sendNotification(sub.subscription,payload);sent++;recipientSent++}catch(e:any){failed++;recipientFailed++;if(e?.statusCode===404||e?.statusCode===410)expired.push(sub.endpoint)}}
+ for(const sub of subs){
+  try{await webpush.sendNotification(sub.subscription,payload);sent++;recipientSent++}
+  catch(e:any){
+   failed++;recipientFailed++;
+   const statusCode=Number(e?.statusCode)||0;
+   let endpointHost="unknown";try{endpointHost=new URL(sub.endpoint).hostname}catch{}
+   const detail=String(e?.body||e?.message||"Push service error").replace(/[\r\n]+/g," ").slice(0,220);
+   failures.push({username:target.username,endpoint_host:endpointHost,status_code:statusCode||null,reason:detail});
+   console.error("mention push delivery failed",{recipient_id:target.id,endpoint_host:endpointHost,status_code:statusCode||null,reason:detail});
+   if(statusCode===404||statusCode===410)expired.push(sub.endpoint);
+  }
+ }
  if(recipientFailed>0&&recipientSent===0){const {error:releaseError}=await db.from("group_mention_push_events").delete().eq("message_id",messageId).eq("recipient_id",target.id);if(releaseError)console.error("mention retry marker cleanup",releaseError)}
 }
 if(expired.length){const {error:cleanupError}=await db.from("push_subscriptions").delete().in("endpoint",[...new Set(expired)]);if(cleanupError)console.error("expired mention subscription cleanup",cleanupError)}
-return out({ok:true,mentions:validTargets.length,notices,sent,failed,push_unavailable:pushUnavailable});
+return out({ok:true,mentions:validTargets.length,notices,sent,failed,no_subscription:noSubscription,push_unavailable:pushUnavailable,failures:failures.slice(0,20)});
 }
 if(b.action==="group_action_event"){
 const actor=await verifyUser(req),requestId=String(b.request_id||""),stage=String(b.stage||"");
