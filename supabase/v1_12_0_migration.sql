@@ -134,4 +134,4 @@ REVOKE ALL ON FUNCTION public.admin_delete_app_user(uuid,uuid)
 GRANT EXECUTE ON FUNCTION public.admin_delete_app_user(uuid,uuid)
   TO service_role;
 
-
+COMMIT;
