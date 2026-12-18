@@ -1,120 +1,60 @@
 -- Study Motivate 共有ホワイトボードの同時編集競合対策
--- Supabase SQL Editorで一度実行してください。
--- 既存のgroup_whiteboardsテーブル・RLSポリシーは維持し、保存をDB内で原子的に統合します。
-
-CREATE OR REPLACE FUNCTION public.merge_whiteboard_jsonb(a jsonb, b jsonb)
-RETURNS jsonb
-LANGUAGE plpgsql
-IMMUTABLE
-SET search_path = public
-AS $function$
+-- 時刻文字列の不正CASTを避け、関数のsearch_pathを固定した再実行可能な定義です。
+BEGIN;
+CREATE OR REPLACE FUNCTION public.merge_whiteboard_jsonb(a jsonb,b jsonb)
+RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path=''
+AS $fn$
 DECLARE
-  reset_time numeric;
-  reset_revision numeric;
-  merged_notes jsonb;
-  merged_strokes jsonb;
+ x jsonb:=CASE WHEN jsonb_typeof(a)='object' THEN a ELSE '{}'::jsonb END;
+ y jsonb:=CASE WHEN jsonb_typeof(b)='object' THEN b ELSE '{}'::jsonb END;
+ cap numeric:=extract(epoch from now())*1000+300000;
+ xr numeric:=CASE WHEN COALESCE(x->>'resetUpdatedAt','') ~ '^[0-9]+([.][0-9]+)?$' THEN CASE WHEN (x->>'resetUpdatedAt')::numeric<=cap THEN (x->>'resetUpdatedAt')::numeric ELSE 0 END ELSE 0 END;
+ yr numeric:=CASE WHEN COALESCE(y->>'resetUpdatedAt','') ~ '^[0-9]+([.][0-9]+)?$' THEN CASE WHEN (y->>'resetUpdatedAt')::numeric<=cap THEN (y->>'resetUpdatedAt')::numeric ELSE 0 END ELSE 0 END;
+ xt numeric:=CASE WHEN COALESCE(x->>'resetAt','') ~ '^[0-9]+([.][0-9]+)?$' THEN CASE WHEN (x->>'resetAt')::numeric<=cap THEN (x->>'resetAt')::numeric ELSE 0 END ELSE 0 END;
+ yt numeric:=CASE WHEN COALESCE(y->>'resetAt','') ~ '^[0-9]+([.][0-9]+)?$' THEN CASE WHEN (y->>'resetAt')::numeric<=cap THEN (y->>'resetAt')::numeric ELSE 0 END ELSE 0 END;
+ rt numeric;rr numeric;nn jsonb;ss jsonb;
 BEGIN
-  IF COALESCE(a->>'schemaVersion','') <> '2' THEN
-    RETURN jsonb_set(COALESCE(b,'{}'::jsonb),'{schemaVersion}','2'::jsonb,true);
-  END IF;
-
-  reset_revision := GREATEST(COALESCE(NULLIF(a->>'resetUpdatedAt','')::numeric,0),COALESCE(NULLIF(b->>'resetUpdatedAt','')::numeric,0));
-  IF COALESCE(NULLIF(a->>'resetUpdatedAt','')::numeric,0) >= COALESCE(NULLIF(b->>'resetUpdatedAt','')::numeric,0) THEN
-    reset_time := COALESCE(NULLIF(a->>'resetAt','')::numeric,0);
-  ELSE
-    reset_time := COALESCE(NULLIF(b->>'resetAt','')::numeric,0);
-  END IF;
-
-  SELECT COALESCE(jsonb_agg(item ORDER BY item->>'id'), '[]'::jsonb)
-    INTO merged_notes
-  FROM (
-    SELECT DISTINCT ON (COALESCE(item->>'id', md5(item::text)))
-      item
-    FROM (
-      SELECT value AS item FROM jsonb_array_elements(COALESCE(a->'notes','[]'::jsonb))
-      UNION ALL
-      SELECT value AS item FROM jsonb_array_elements(COALESCE(b->'notes','[]'::jsonb))
-    ) all_items
-    WHERE reset_time = 0 OR COALESCE(NULLIF(item->>'updatedAt','')::numeric,0) > reset_time
-    ORDER BY
-      COALESCE(item->>'id', md5(item::text)),
-      COALESCE(NULLIF(item->>'updatedAt','')::numeric,0) DESC
-  ) picked;
-
-  SELECT COALESCE(jsonb_agg(item ORDER BY item->>'id'), '[]'::jsonb)
-    INTO merged_strokes
-  FROM (
-    SELECT DISTINCT ON (COALESCE(item->>'id', md5(item::text)))
-      item
-    FROM (
-      SELECT value AS item FROM jsonb_array_elements(COALESCE(a->'strokes','[]'::jsonb))
-      UNION ALL
-      SELECT value AS item FROM jsonb_array_elements(COALESCE(b->'strokes','[]'::jsonb))
-    ) all_items
-    WHERE reset_time = 0 OR COALESCE(NULLIF(item->>'createdAt','')::numeric,0) > reset_time
-    ORDER BY
-      COALESCE(item->>'id', md5(item::text)),
-      COALESCE(NULLIF(item->>'createdAt','')::numeric,0) DESC
-  ) picked;
-
-  RETURN jsonb_build_object(
-    'notes', merged_notes,
-    'strokes', merged_strokes,
-    'resetAt', reset_time,
-    'resetUpdatedAt', reset_revision,
-    'space', COALESCE(b->'space', a->'space', jsonb_build_object('width',0,'height',0))
-  );
+ IF COALESCE(x->>'schemaVersion','')<>'2' THEN RETURN jsonb_set(COALESCE(y,'{}'::jsonb),'{schemaVersion}','2'::jsonb,true); END IF;
+ rr:=GREATEST(xr,yr);rt:=CASE WHEN xr>yr THEN xt WHEN yr>xr THEN yt ELSE GREATEST(xt,yt) END;
+ SELECT COALESCE(jsonb_agg(item ORDER BY item->>'id'),'[]'::jsonb) INTO nn FROM(
+  SELECT DISTINCT ON(COALESCE(NULLIF(item->>'id',''),md5(item::text))) item FROM(
+   SELECT value item FROM jsonb_array_elements(CASE WHEN jsonb_typeof(x->'notes')='array' THEN x->'notes' ELSE '[]'::jsonb END)
+   UNION ALL SELECT value FROM jsonb_array_elements(CASE WHEN jsonb_typeof(y->'notes')='array' THEN y->'notes' ELSE '[]'::jsonb END)
+  ) q WHERE jsonb_typeof(item)='object' AND (rt=0 OR (CASE WHEN COALESCE(item->>'updatedAt','') ~ '^[0-9]+([.][0-9]+)?$' THEN CASE WHEN (item->>'updatedAt')::numeric<=cap THEN (item->>'updatedAt')::numeric ELSE 0 END ELSE 0 END)>rt)
+  ORDER BY COALESCE(NULLIF(item->>'id',''),md5(item::text)),CASE WHEN COALESCE(item->>'updatedAt','') ~ '^[0-9]+([.][0-9]+)?$' THEN CASE WHEN (item->>'updatedAt')::numeric<=cap THEN (item->>'updatedAt')::numeric ELSE 0 END ELSE 0 END DESC,item::text DESC
+ ) q;
+ SELECT COALESCE(jsonb_agg(item ORDER BY item->>'id'),'[]'::jsonb) INTO ss FROM(
+  SELECT DISTINCT ON(COALESCE(NULLIF(item->>'id',''),md5(item::text))) item FROM(
+   SELECT value item FROM jsonb_array_elements(CASE WHEN jsonb_typeof(x->'strokes')='array' THEN x->'strokes' ELSE '[]'::jsonb END)
+   UNION ALL SELECT value FROM jsonb_array_elements(CASE WHEN jsonb_typeof(y->'strokes')='array' THEN y->'strokes' ELSE '[]'::jsonb END)
+  ) q WHERE jsonb_typeof(item)='object' AND (rt=0 OR (CASE WHEN COALESCE(item->>'createdAt','') ~ '^[0-9]+([.][0-9]+)?$' THEN CASE WHEN (item->>'createdAt')::numeric<=cap THEN (item->>'createdAt')::numeric ELSE 0 END ELSE 0 END)>rt)
+  ORDER BY COALESCE(NULLIF(item->>'id',''),md5(item::text)),CASE WHEN COALESCE(item->>'createdAt','') ~ '^[0-9]+([.][0-9]+)?$' THEN CASE WHEN (item->>'createdAt')::numeric<=cap THEN (item->>'createdAt')::numeric ELSE 0 END ELSE 0 END DESC,item::text DESC
+ ) q;
+ RETURN jsonb_build_object('schemaVersion',2,'notes',nn,'strokes',ss,'resetAt',rt,'resetUpdatedAt',rr,'space',CASE WHEN jsonb_typeof(y->'space')='object' THEN y->'space' WHEN jsonb_typeof(x->'space')='object' THEN x->'space' ELSE jsonb_build_object('width',0,'height',0) END);
 END;
-$function$;
-
--- 古いタブや旧バージョンから直接UPSERTされた場合も、既存データを丸ごと上書きしない。
+$fn$;
 CREATE OR REPLACE FUNCTION public.guard_group_whiteboard_merge()
-RETURNS trigger
-LANGUAGE plpgsql
-SECURITY INVOKER
-SET search_path = public
-AS $function$
-BEGIN
-  NEW.board_data := public.merge_whiteboard_jsonb(OLD.board_data, NEW.board_data);
-  RETURN NEW;
-END;
-$function$;
-
+RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path=''
+AS $fn$ BEGIN NEW.board_data:=public.merge_whiteboard_jsonb(OLD.board_data,NEW.board_data);RETURN NEW;END; $fn$;
 DROP TRIGGER IF EXISTS group_whiteboards_merge_before_update ON public.group_whiteboards;
-CREATE TRIGGER group_whiteboards_merge_before_update
-BEFORE UPDATE OF board_data ON public.group_whiteboards
-FOR EACH ROW
-EXECUTE FUNCTION public.guard_group_whiteboard_merge();
-
-CREATE OR REPLACE FUNCTION public.merge_group_whiteboard(
-  p_group_id uuid,
-  p_board_data jsonb,
-  p_updated_by uuid
-)
-RETURNS public.group_whiteboards
-LANGUAGE plpgsql
-SECURITY INVOKER
-SET search_path = public
-AS $function$
-DECLARE
-  saved public.group_whiteboards;
+CREATE TRIGGER group_whiteboards_merge_before_update BEFORE UPDATE OF board_data ON public.group_whiteboards
+FOR EACH ROW EXECUTE FUNCTION public.guard_group_whiteboard_merge();
+CREATE OR REPLACE FUNCTION public.merge_group_whiteboard(p_group_id uuid,p_board_data jsonb,p_updated_by uuid)
+RETURNS public.group_whiteboards LANGUAGE plpgsql SECURITY INVOKER SET search_path=''
+AS $fn$
+DECLARE saved public.group_whiteboards;
 BEGIN
-  INSERT INTO public.group_whiteboards (group_id, board_data, updated_by)
-  VALUES (p_group_id, COALESCE(p_board_data, '{}'::jsonb), p_updated_by)
-  ON CONFLICT (group_id) DO UPDATE
-    SET board_data = public.merge_whiteboard_jsonb(
-          public.group_whiteboards.board_data,
-          EXCLUDED.board_data
-        ),
-        updated_by = EXCLUDED.updated_by,
-        updated_at = now()
-  RETURNING * INTO saved;
-
-  RETURN saved;
+ INSERT INTO public.group_whiteboards(group_id,board_data,updated_by)
+ VALUES(p_group_id,COALESCE(p_board_data,'{}'::jsonb),p_updated_by)
+ ON CONFLICT(group_id) DO UPDATE
+ SET board_data=public.merge_whiteboard_jsonb(public.group_whiteboards.board_data,EXCLUDED.board_data),
+     updated_by=EXCLUDED.updated_by,updated_at=now()
+ RETURNING * INTO saved;
+ RETURN saved;
 END;
-$function$;
-
-REVOKE ALL ON FUNCTION public.merge_whiteboard_jsonb(jsonb,jsonb) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.merge_group_whiteboard(uuid,jsonb,uuid) FROM PUBLIC;
+$fn$;
+REVOKE ALL ON FUNCTION public.merge_whiteboard_jsonb(jsonb,jsonb) FROM PUBLIC,anon;
+REVOKE ALL ON FUNCTION public.merge_group_whiteboard(uuid,jsonb,uuid) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.merge_whiteboard_jsonb(jsonb,jsonb) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.merge_group_whiteboard(uuid,jsonb,uuid) TO authenticated;
+COMMIT;

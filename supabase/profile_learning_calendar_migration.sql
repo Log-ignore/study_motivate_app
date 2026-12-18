@@ -31,16 +31,21 @@ begin
   if not found then raise exception 'プロフィールが見つかりません'; end if;
 
   v_visible := p_user_id=auth.uid()
-    or exists (
-      select 1 from public.friend_requests fr
-      where fr.status in ('accepted','pending')
-        and ((fr.requester_id=auth.uid() and fr.recipient_id=p_user_id)
-          or (fr.recipient_id=auth.uid() and fr.requester_id=p_user_id))
-    )
-    or exists (
-      select 1 from public.group_members a
-      join public.group_members b on b.group_id=a.group_id
-      where a.user_id=auth.uid() and b.user_id=p_user_id
+    or (
+      not public.is_blocked_between(auth.uid(),p_user_id)
+      and (
+        exists (
+          select 1 from public.friend_requests fr
+          where fr.status in ('accepted','pending')
+            and ((fr.requester_id=auth.uid() and fr.recipient_id=p_user_id)
+              or (fr.recipient_id=auth.uid() and fr.requester_id=p_user_id))
+        )
+        or exists (
+          select 1 from public.group_members a
+          join public.group_members b on b.group_id=a.group_id
+          where a.user_id=auth.uid() and b.user_id=p_user_id
+        )
+      )
     );
   if not v_visible then raise exception 'このプロフィールを閲覧する権限がありません'; end if;
 

@@ -17,6 +17,7 @@ begin
     select p.id,p.username,p.display_name,p.share_stats
     from public.profiles p
     where p.id = any(coalesce(p_user_ids,'{}'::uuid[]))
+      and not public.is_blocked_between(auth.uid(),p.id)
       and exists (
         select 1 from public.friend_requests fr
         where fr.status='pending'
@@ -35,7 +36,7 @@ begin
     raise exception 'グループ参加者のみ利用できます';
   end if;
   return query
-    select p.id,p.username,p.display_name,coalesce(gm.share_stats_override,p.share_stats),gm.role
+    select p.id,p.username,p.display_name,(coalesce(gm.share_stats_override,p.share_stats) and not public.is_blocked_between(auth.uid(),p.id)),gm.role
     from public.group_members gm
     join public.profiles p on p.id=gm.user_id
     where gm.group_id=p_group_id

@@ -63,24 +63,24 @@ as $$
     and (
       p.user_id = auth.uid()
       or exists (
-        select 1
-        from public.friend_requests f
-        where f.status = 'accepted'
-          and (
-            (f.requester_id = auth.uid() and f.recipient_id = p.user_id)
-            or (f.recipient_id = auth.uid() and f.requester_id = p.user_id)
-          )
-      )
-      or exists (
         select 1 from public.app_users admin_user
         where admin_user.id = auth.uid() and admin_user.is_admin is true and admin_user.is_disabled is false
       )
-      or exists (
-        select 1
-        from public.group_members mine
-        join public.group_members other on other.group_id = mine.group_id
-        where mine.user_id = auth.uid()
-          and other.user_id = p.user_id
+      or (
+        not public.is_blocked_between(auth.uid(),p.user_id)
+        and (
+          exists (
+            select 1 from public.friend_requests f
+            where f.status='accepted'
+              and ((f.requester_id=auth.uid() and f.recipient_id=p.user_id)
+                or (f.recipient_id=auth.uid() and f.requester_id=p.user_id))
+          )
+          or exists (
+            select 1 from public.group_members mine
+            join public.group_members other on other.group_id=mine.group_id
+            where mine.user_id=auth.uid() and other.user_id=p.user_id
+          )
+        )
       )
     );
 $$;

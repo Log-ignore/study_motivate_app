@@ -274,15 +274,15 @@ alter table public.group_members enable row level security;
 
 drop policy if exists "profiles_read_self_or_friend" on public.profiles;
 create policy "profiles_read_self_or_friend" on public.profiles for select to authenticated
-using (id = auth.uid() or (
-  not public.is_blocked_between(auth.uid(),id)
+using (profiles.id=(select auth.uid()) or (
+  not public.is_blocked_between((select auth.uid()),profiles.id)
   and (
-    public.are_friends(auth.uid(),id)
-    or public.can_view_shared_stats(auth.uid(),id)
+    public.are_friends((select auth.uid()),profiles.id)
+    or public.can_view_shared_stats((select auth.uid()),profiles.id)
     or exists(select 1 from public.friend_requests fr
               where fr.status='pending' and
-                ((fr.requester_id=auth.uid() and fr.recipient_id=id)
-                  or (fr.recipient_id=auth.uid() and fr.requester_id=id)))
+                ((fr.requester_id=(select auth.uid()) and fr.recipient_id=profiles.id)
+                  or (fr.recipient_id=(select auth.uid()) and fr.requester_id=profiles.id)))
   )
 ));
 drop policy if exists "profiles_update_self" on public.profiles;
@@ -350,10 +350,13 @@ drop policy if exists "group_members_owner_add" on public.group_members;
 create policy "group_members_owner_add" on public.group_members for insert to authenticated
 with check (user_id = auth.uid() and role = 'owner' and public.is_group_creator(auth.uid(),group_id));
 drop policy if exists "group_members_leave_self" on public.group_members;
-create policy "group_members_leave_self" on public.group_members for delete to authenticated using (user_id = auth.uid());
+create policy "group_members_leave_self" on public.group_members for delete to authenticated using (user_id = (select auth.uid()) and role <> 'owner');
 
 grant usage on schema public to authenticated;
-grant select, insert, update, delete on public.profiles, public.friend_requests, public.blocks, public.user_data, public.study_daily_stats, public.study_reactions, public.study_groups, public.group_members to authenticated;
+grant select, insert, update, delete on public.profiles, public.blocks, public.user_data, public.study_daily_stats, public.study_reactions, public.study_groups, public.group_members to authenticated;
+grant select, delete on public.friend_requests to authenticated;
+grant insert (requester_id, recipient_id, status) on public.friend_requests to authenticated;
+grant update (status, updated_at) on public.friend_requests to authenticated;
 revoke all on public.profiles, public.friend_requests, public.blocks, public.user_data, public.study_daily_stats, public.study_reactions, public.study_groups, public.group_members from anon, public;
 
 grant execute on function public.search_profile_by_username(text) to authenticated;
@@ -371,8 +374,7 @@ revoke all on function public.search_profile_by_username(text) from public, anon
 revoke all on function public.get_friend_ranking(integer) from public, anon;
 revoke all on function public.get_group_ranking(uuid,integer) from public, anon;
 revoke all on function public.list_blocked_profiles() from public, anon;
-revoke all on function public.prevent_friend_request_identity_change() from public, anon;
-grant execute on function public.prevent_friend_request_identity_change() to authenticated;
+revoke all on function public.prevent_friend_request_identity_change() from public, anon, authenticated;
 revoke all on function public.create_profile_for_user() from public, anon, authenticated;
 revoke all on function public.join_group_by_code(text) from public, anon;
 revoke all on function public.create_study_group(text,text) from public, anon;
