@@ -437,3 +437,18 @@
 - 操作説明を左ドラッグ描画／右ドラッグ移動へ更新。`APP_VERSION`、`app-status.json`、Service Workerキャッシュ、`version.md`を1.12.7へ統一。Pushリリース通知は送信しない。
 - ガイド・報告のホワイトボード操作説明も、左ドラッグ描画・右ドラッグ移動・ホイールズーム・タッチ二本指操作へ更新。
 - 静的検証：右ボタン判定の一意置換、既存パン処理の再利用、右クリックメニュー抑止、他のポインター処理の保持、バージョン整合を確認。実ブラウザでのマウス実操作・グループ共有同期は未実施。
+
+
+## v1.12.7 全文詳細メンテナンス・セキュリティ修正（2026-12-18）
+- 対象：mainのv1.12.7。`index.html`、Service Worker、`app-status.json`、`version.md`、`maintenance.md`、Supabase初期構築SQL・各migration・`username-auth`／`push-notifications` Edge Functionを静的確認。
+- 重要修正：v1.12.6で暫定許可していたCSPの`script-src 'unsafe-inline'`を廃止し、単一インラインスクリプトのSHA-256ハッシュ許可へ変更。計算したハッシュは `sha256-iTuttSbXkJA3coOPBRhVhee5DvSq8growoqeFdoptjE=`。実スクリプト223,069文字から計算し、SHA-256既知テストベクトル `abc` が `ba7816bf...` と一致することを確認してから採用。インラインスクリプトは1本、外部スクリプトは0本。CSPのstyle-srcは既存のインラインstyle属性を使うためunsafe-inlineを維持（script-srcとは別）。
+- バージョン情報の不整合を修正。`index.html`のAPP_VERSION・`app-status.json`・Service Workerキャッシュ名は1.12.7だったが、`version.md`の「現在のバージョン」が1.12.5のまま残っていたため1.12.7へ統一。
+- HTML静的検査：ID属性353件に重複なし。動的HTML代入66箇所を確認し、利用者入力・クラウド由来の文字列は`esc()`等でHTMLエスケープする実装を確認。`eval`／`new Function`／`document.write`／`outerHTML`による動的実行・置換は検出なし。`insertAdjacentHTML`は教材ユニット・テスト範囲の行追加2箇所で、既存のエスケープ済み生成関数を使用。
+- 認証静的検査：JWT署名・issuer・audience検証、DB側アカウント停止確認、PBKDF2-SHA256 310,000回、ユーザー名/IP単位の試行制限、refresh tokenのハッシュ保存・一回限りのローテーション、管理操作のstep-up tokenを確認。複数タブのrefresh競合時は保存済みrefresh tokenを再読込して新セッションへ追従する既存処理を維持。
+- Push静的検査：JWT・管理者再認証、Push endpointのHTTPS/ホスト許可、購読endpointの所有者固定、cron/automation secret、本文サイズ上限、メンション送信者・グループ所属・受信者所属・ブロック関係の検証を確認。CORSはGitHub Pagesのoriginへ固定。
+- SQL静的検査：主要SECURITY DEFINER関数のsearch_path固定、RLS、service_role専用テーブル権限、フレンド申請者IDの改変防止、グループ退出承認、アカウント削除RPCの管理者・対象者検証、共有データの許可リスト化を確認。今回SQL migrationの追加・変更は行わず、Supabase SQLの再実行は不要。
+- ホワイトボード：端末キャッシュのアカウント別キー、保存失敗時の更新保留、未同期状態、Undo/Redo、決定的マージ、DB側の競合マージを確認。DB migrationは既存適用状態を前提にコード整合性のみ確認し、複数ユーザー同時編集の実負荷テストは未実施。
+- Service Worker：新キャッシュ名1.12.7、更新メッセージによる待機解除、activate後の旧キャッシュ削除、ネットワーク優先・オフライン時キャッシュ復帰、app-status.jsonのno-storeを確認。
+- ガイド・報告：古い「ヒント」タブは存在せず、現行の「ガイド・報告」を確認。右ドラッグ移動を含むホワイトボード操作、タイマー、教材、学習分析、通知分類の説明は現行UIと一致。今回のCSP修正は利用者向け操作に変更なし。
+- 残る制約：この監査はGitHub上の静的コード・SQLレビュー。実ブラウザのCSP適用・全ボタン回帰、実SupabaseのRLS/GRANT/関数定義との一致、Edge Function稼働版のcommit一致、Push実配信、複数端末・同時編集の実動作は直接確認できない。DBに実行済みのmigration一覧も取得していないため、稼働DBの状態を保証しない。
+- 今回の変更：`index.html`のCSP hash、`version.md`の現在バージョン、`maintenance.md`の監査記録のみ。Edge Function・SQL・Service Worker・app-status.jsonに変更なし。Edge Function再Deploy、Supabase SQL実行は不要。
