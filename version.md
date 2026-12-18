@@ -168,3 +168,7 @@
 - Push通知の送信失敗時に重複防止イベントを解除し、次回の定期実行で再試行できるよう修正。
 - グループ退出申請のお知らせ本文に申請者名を含め、既存の未処理申請通知にも名前を反映するSQLを追加。
 - `supabase/group_invitation_exit_approval_migration.sql` の再実行が必要。`push-notifications` Edge Functionも再Deployする。
+
+
+## 1.9.7（2026-12-18）
+- プロフィールページに学習記録カレンダーを追加。公開設定に従って日別学習時間を表示します。
