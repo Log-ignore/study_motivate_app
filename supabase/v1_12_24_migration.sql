@@ -3,6 +3,12 @@
 BEGIN;
 
 ALTER TABLE public.group_whiteboards ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE public.group_whiteboards
+  DROP CONSTRAINT IF EXISTS group_whiteboards_board_data_check1;
+ALTER TABLE public.group_whiteboards
+  ADD CONSTRAINT group_whiteboards_board_data_check1
+  CHECK (pg_column_size(board_data) <= 2097152);
 REVOKE ALL ON TABLE public.group_whiteboards FROM PUBLIC,anon,authenticated;
 GRANT SELECT ON TABLE public.group_whiteboards TO authenticated;
 GRANT ALL ON TABLE public.group_whiteboards TO service_role;
