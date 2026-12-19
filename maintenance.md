@@ -1,3 +1,11 @@
+## v1.12.23 重要度高の保守修正（2026-12-19）
+- ガイド・報告から削除済み「学習分析」の操作手順・機能説明を削除し、ダッシュボードの学習状況・学習カレンダーの説明へ更新。
+- security_stability_hardening_migration.sql と group_whiteboard_concurrency_migration.sql の SECURITY INVOKER の merge_group_whiteboard を修正。本人ID一致・グループ所属・JSON object・2MiB・メモ500件・ストローク3000件・各ストローク5000点の検証を行う SECURITY DEFINER 定義へ統一。
+- whiteboard_scheduled_push_migration.sql の直接INSERT/UPDATE権限と書き込みポリシーを削除。authenticatedはSELECTのみ、書き込みは検証済みRPCに限定。
+- 過去migrationの再実行でアクセス制御が後退しないよう該当ファイルも修正。既に適用済みのSupabase DBはGitHubファイル変更だけでは更新されないため、修正SQLの実行が必要。
+- 既存のホワイトボードデータ・マージ処理・Undo/Redo・描画・メモ機能は維持。
+- 実Supabaseでの権限・関数定義・同時編集動作は未確認。
+
 ## v1.12.23 初期化停止・ログイン画面無反応の修正（2026-12-19）
 - 全HTMLの静的DOM参照を走査し、削除済みの学習分析フィルターfilterSubjectをsubjectsRefresh()が参照している問題を検出。
 - subjectsRefresh()は初期化時にも呼び出される共通関数。存在しない要素にselectFill()がアクセスしてinnerHTMLを書き込むためTypeErrorとなり、initOnline()等の後続初期化が中断する。
