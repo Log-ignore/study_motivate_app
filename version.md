@@ -1,4 +1,4 @@
-### 1.12.13 — 2026-12-19
+### 1.12.14 — 2026-12-19
 - グループホワイトボードの同期失敗を修正。実DBに残っていた`pg_column_size(board_data) <= 500000`制約を2MiB（2,097,152 bytes）へ拡張するSQL migrationを追加。
 - 既存の`merge_group_whiteboard` RPCおよびマージトリガーの2MiB上限とDB CHECK制約を統一。データ形式・件数制限・同時編集マージ・端末内キャッシュの処理は変更しない。
 - `supabase/v1_12_13_migration.sql`をSupabase SQL Editorで実行する必要がある。実DBへの適用後に同期を再試験すること。
@@ -47,9 +47,9 @@
 
 ## 現在のバージョン
 
-- **1.12.10**
+- **1.12.14**
 - 公開日：2026-12-19
-- 状態：GitHub反映済み・Supabase SQL適用とEdge Function再Deploy待ち
+- 状態：GitHub反映済み・Edge Function再Deploy待ち
 
 ## 変更履歴
 
