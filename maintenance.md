@@ -487,3 +487,5 @@
 - `APP_VERSION`、CSP SHA-256、`app-status.json`、Service Workerキャッシュ名、`version.md`を1.12.9へ更新。CSPハッシュは更新後の単一インラインスクリプト225,584文字から再計算。SHA-256既知テストベクトルabcとの一致を確認。
 - `push-notifications` Edge Functionを変更したため、Supabase Dashboardから同関数の再Deployが必要。SQLファイルの変更はないため、この更新に伴うSQL実行は不要。ただし実DBで過去のmigrationが未適用の場合は、新しいエラー表示に従って不足分を適用する。
 - 未実施：SupabaseへのEdge Function再Deploy、実際のメンションPush配信、実端末での通知表示、ブラウザでの画像圧縮・GIF変換・5MB境界、タイマー描画の実機確認。GitHub上の静的ソース確認とCSP hash再計算まで。
+
+- タイマー通知の時刻は単なるEdge Function実行時刻ではなく、タイマーの現在区間開始時刻・区間開始時点の累積時間・通知閾値から算出した実際の到達時刻をISO形式でEdge Functionへ渡す。Edge側は妥当な過去7日以内・未来5分以内の時刻だけを採用し、日本時間HH:mmへ整形。ログインなし／API失敗時のローカル通知にも同じ発生時刻を付ける。
