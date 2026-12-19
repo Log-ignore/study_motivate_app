@@ -489,3 +489,14 @@
 - 未実施：SupabaseへのEdge Function再Deploy、実際のメンションPush配信、実端末での通知表示、ブラウザでの画像圧縮・GIF変換・5MB境界、タイマー描画の実機確認。GitHub上の静的ソース確認とCSP hash再計算まで。
 
 - タイマー通知の時刻は単なるEdge Function実行時刻ではなく、タイマーの現在区間開始時刻・区間開始時点の累積時間・通知閾値から算出した実際の到達時刻をISO形式でEdge Functionへ渡す。Edge側は妥当な過去7日以内・未来5分以内の時刻だけを採用し、日本時間HH:mmへ整形。ログインなし／API失敗時のローカル通知にも同じ発生時刻を付ける。
+
+
+## v1.12.10 フレンド・グループ読み込み分離／メンション42501修正（2026-12-19）
+- 利用者から「スマホ・タブレットの両方でフレンドとグループが消えた」と報告。GitHub上の実装を追跡したところ、refreshOnlineUi()からloadSocial()をawaitし、loadSocial()内部でブロック一覧・フレンド申請・プロフィール・学習統計・ランキング・リアクションを順番に取得した後、最後にloadGroups()を呼ぶ直列構造だった。最初のRPCまたはフレンド関連APIが一つでも失敗すると、最後のloadGroups()まで到達せず、フレンドとグループの両方が画面に出ない可能性がある。データ削除処理ではなく、読み込み処理の依存関係が原因となり得ることを特定。
+- refreshOnlineUi()でloadSocial()とloadGroups()を独立して並行実行し、片方の失敗が他方の描画を妨げないよう変更。失敗時は各一覧にエラーを表示し、「フレンドはいません」「グループはありません」という誤った空状態を出さない。ログイン・プロフィール取得・Presence・分析同期は従来どおり継続。
+- loadSocial()末尾からloadGroups()呼び出しを削除し、二重ロードと依存関係を解消。フレンド解除・ブロック・グループ退出・グループ削除・DB削除の処理は変更していない。
+- メンション通知Edge Functionは送信者メッセージをgroup_messagesから、参加者をgroup_membersからservice_roleでSELECTする。既存v1.12.5 migrationはgroup_messagesのみGRANTしていたため、group_membersの権限不足が42501の原因候補として残っていた。新規supabase/v1_12_10_migration.sqlで両テーブルのSELECTをservice_roleへ付与する。
+- Edge Functionのエラー診断でPostgreSQLのmessage/details/hintを結合して対象テーブルを特定しやすく変更。42501の場合は新migrationを案内。初期構築SQLにも同じGRANTを反映。
+- ガイド・報告に一覧が見えない場合の確認事項を追加。データが削除されたと誤認して再登録・削除を行わないよう案内。
+- CSP SHA-256は変更後の単一インラインスクリプトから再計算。Service Workerキャッシュ、app-status.json、version.md、APP_VERSIONを1.12.10へ統一。
+- 静的確認：loadSocial/loadGroupsの独立実行、Edge Functionの42501診断、migration GRANT、バージョン整合、CSPハッシュ一致を確認。Supabase実DBのGRANT状態、実際の42501発生テーブル、ユーザーのレコード残存状況、実端末表示、Edge Function再Deploy、Push実配信は未確認。
