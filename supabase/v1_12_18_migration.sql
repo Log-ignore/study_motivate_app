@@ -1,5 +1,18 @@
 -- v1.12.18: グループ強制共有では集計値のみ公開し、学習時間帯は本人が共有を許可した場合だけ公開する。
 BEGIN;
+DO $preflight$
+BEGIN
+ IF to_regprocedure('public.sanitize_shared_time_ranges(jsonb)') IS NULL THEN
+  RAISE EXCEPTION '先にsupabase/security_stability_hardening_migration.sqlを実行してください。';
+ END IF;
+ IF NOT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='study_daily_stats' AND column_name='time_ranges') THEN
+  RAISE EXCEPTION 'study_daily_stats.time_rangesがありません。先にsecurity_stability_hardening_migration.sqlを実行してください。';
+ END IF;
+ IF NOT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='profiles' AND column_name='share_stats') THEN
+  RAISE EXCEPTION 'profiles.share_statsがありません。先に初期構築SQLを実行してください。';
+ END IF;
+END;
+$preflight$;
 create or replace function public.get_public_profile(p_user_id uuid,p_group_id uuid default null)
 returns jsonb
 language plpgsql
