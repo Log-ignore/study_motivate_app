@@ -120,7 +120,7 @@ const [{data:profiles,error:profilesError},{data:group,error:groupError},{data:b
 ]);
 if(profilesError)throw profilesError;if(groupError)throw groupError;if(blocksError)throw blocksError;
 const blocked=new Set((blocks||[]).flatMap((x:any)=>x.blocker_id===actor.id?[x.blocked_id]:x.blocked_id===actor.id?[x.blocker_id]:[]));
-const targets=(profiles||[]).filter((p:any)=>p.id!==actor.id&&!blocked.has(p.id));
+const targets=(profiles||[]).filter((p:any)=>!blocked.has(p.id));
 if(!targets.length)return out({ok:true,mentions:0,notices:0,sent:0,failed:0});
 const targetIds=targets.map((x:any)=>x.id);
 const [{data:enabledUsers,error:enabledError},{data:subscriptions,error:subscriptionError},{data:actorProfile,error:actorProfileError}]=await Promise.all([
