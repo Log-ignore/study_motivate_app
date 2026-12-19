@@ -6,6 +6,12 @@
 
 
 
+### 1.12.13 — 2026-12-19
+- 共有ホワイトボードの同期エラーを調査し、実DBに残っていたboard_dataの500KB CHECK制約とRPC・マージトリガーの2MiB上限の不一致を特定。
+- supabase/v1_12_13_migration.sqlを追加し、CHECK制約を2MiB（2,097,152 bytes）へ拡張。既存データは変更・削除しない。
+- APP_VERSION、app-status.json、Service Workerキャッシュ、CSP SHA-256を更新。Supabase SQL Editorでmigrationの実行が必要。
+
+
 ### 1.12.12 — 2026-12-19
 - グループチャットのメンション通知で送信者本人を除外する仕様を削除。自分自身へのメンションも本人の全登録済みPush購読端末へ通知する。
 - 通知の重複を防ぐ既存の`group_mention_push_events`（メッセージID・受信者IDの一意制御）と、お知らせの`source_key`によるupsertを維持。通知送信に失敗した場合はPush送信済みマーカーを解除して再試行可能にする。
