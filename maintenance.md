@@ -1,3 +1,11 @@
+## v1.12.19 認証更新のタブ間競合対策（2026-12-19）
+- `refreshOnlineSession()`にWeb Locks APIの排他ロックを追加。同一ブラウザ内の複数タブが同じrefresh tokenを同時使用して一方の成功後に他方が401となり、保存済みセッションを誤って消す競合を防ぐ。
+- ロック取得後にlocalStorageの最新セッションを再確認し、他タブが先に更新済みなら新refresh tokenを採用して二重更新を行わない。
+- Web Locks API非対応ブラウザでは既存の同一タブsingle-flight処理を維持。認証API・JWT・サーバー側セッション形式・別端末ログイン動作は変更しない。
+- 模擬並行テスト：2タブ相当の独立コンテキストから同時更新を実行し、サーバー更新呼び出しが1回のみ、両タブの更新処理が成功することを確認。
+- SQL・Edge Function変更なし。CSP SHA-256・APP_VERSION・Service Workerキャッシュ名を同期。
+- 未検証：実Chrome複数タブでのSupabase実セッション更新。Web Locks API非対応ブラウザのクロスタブ競合は従来動作のまま。
+
 ## v1.12.18 共有範囲の修正・学習分析の再修正（2026-12-19）
 - グループオーナーの強制共有のみで有効になった場合、`study_daily_stats`の日別・教科別集計は共有するが、`time_ranges`は空配列として返すよう`get_public_profile`を修正。本人の`profiles.share_stats=true`の場合だけ学習時間帯を返す。
 - フロントの`syncSharedStats()`も、`shareTimeline`を本人の`share_stats`だけで判定。グループ強制共有は集計値の同期を許可するが、時間帯は送信しない。
