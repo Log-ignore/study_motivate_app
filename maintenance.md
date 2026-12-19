@@ -1,3 +1,14 @@
+## v1.12.20 学習時間集計・塾時間同期の整合性修正（2026-12-19）
+- 学習時間の共有設定がオフでも、本人のランキング表示に必要な日別集計を本人専用として同期する。従来はshare_stats=falseだと同期処理が早期returnし、本人のランキング値が0または古い値のままになる構造だった。
+- 共有オフ時にstudy_daily_statsを削除する処理を廃止。共有オフ時の同期はtime_rangesを空にし、他ユーザーへの公開可否は既存のRLS・RPC・share_stats・グループ強制設定で制御する。グループ強制共有が有効なら集計値のみ共有し、時間帯は共有しない。
+- study_daily_stats.juku_secondsを追加。従来のtotal_seconds/subject_secondsへ混在していた塾時間を分離し、設定変更時に以前の塾時間分だけを差し引いて現在の設定で再加算する。既存日別行はページング取得し、ローカル記録がない日も既存の学習時間部分を保持して塾時間だけを調整する。
+- 新規migration supabase/v1_12_20_migration.sql は既存のsubject_seconds「塾」をjuku_secondsへ移行する。Supabase SQL Editorで全文を一度実行する。実行前は互換フォールバックを使用するが、既存データの厳密な分離にはmigration適用が必要。
+- 初期構築SQLのstudy_daily_stats定義へjuku_secondsを追加し、get_group_rankingの共有判定をcoalesce(gm.share_stats_override,p.share_stats)へ統一。
+- ダッシュボード累計時間をcumulativeStudySecondsへ集約。プロフィール共有停止時の確認文とガイドFAQを、集計は本人専用で保持する現仕様へ更新。
+- Qiita記事の可読性・一貫性・DRY/KISS・単一責任・入力検証・テスト重視を適用。同期を補助関数へ分離し、アカウントID確認・同期キュー・既存行の保持を維持。
+- 静的確認：旧同期関数の重複残存なし、旧共有停止DELETE処理なし、APP_VERSION更新、migration参照、Service Workerキャッシュ名、CSP SHA-256整合を確認予定。
+- 未検証：実Supabaseでのmigration実行、実際の共有ランキング値、塾設定をオン→オフ→オンにした際の過去日集計、複数端末の同時同期。独立した「学習記録」ナビゲーション項目は現行mainのHTMLに存在しないため、誤削除を避けて対象確認を保留。
+
 ## v1.12.19 認証更新のタブ間競合対策（2026-12-19）
 - `refreshOnlineSession()`にWeb Locks APIの排他ロックを追加。同一ブラウザ内の複数タブが同じrefresh tokenを同時使用して一方の成功後に他方が401となり、保存済みセッションを誤って消す競合を防ぐ。
 - ロック取得後にlocalStorageの最新セッションを再確認し、他タブが先に更新済みなら新refresh tokenを採用して二重更新を行わない。

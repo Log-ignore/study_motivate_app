@@ -43,6 +43,7 @@ create table if not exists public.study_daily_stats (
   user_id uuid not null references auth.users(id) on delete cascade,
   study_date date not null,
   total_seconds integer not null default 0 check (total_seconds >= 0 and total_seconds <= 86400),
+  juku_seconds integer not null default 0 check (juku_seconds >= 0 and juku_seconds <= 86400),
   subject_seconds jsonb not null default '{}'::jsonb check (jsonb_typeof(subject_seconds) = 'object'),
   updated_at timestamptz not null default now(),
   primary key (user_id, study_date)
@@ -258,7 +259,7 @@ begin
     from public.study_daily_stats s
     join public.group_members gm on gm.group_id=p_group_id and gm.user_id=s.user_id
     left join public.profiles p on p.id=s.user_id
-    where (s.user_id=auth.uid() or (p.share_stats=true and not public.is_blocked_between(auth.uid(),s.user_id)))
+    where (s.user_id=auth.uid() or (coalesce(gm.share_stats_override,p.share_stats)=true and not public.is_blocked_between(auth.uid(),s.user_id)))
       and (p_period_days=0 or s.study_date >= ((now() at time zone 'Asia/Tokyo')::date - (p_period_days-1)))
     group by s.user_id;
 end;
