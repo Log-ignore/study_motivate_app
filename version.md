@@ -327,3 +327,9 @@
 - 画面幅900px以下では左側サイドメニューをスライド式のハンバーガーメニューへ変更。メニュー外タップ・Escキー・ページ選択で閉じる。
 - 画面幅に応じてメイン領域、統計カード、ナビゲーションを再配置し、モバイル画面で横幅を圧迫しないよう調整。
 - 更新通知・Service Workerキャッシュ・ガイドのバージョン表記を更新。小規模UI更新のためPushリリース通知は対象外。
+
+
+### 1.12.11 — 2026-12-19
+- グループメンション通知Edge Functionが使用する全テーブルについてservice_roleの必要最小限の権限を付与するSQLを追加。group_messages/group_membersだけでなくprofiles、study_groups、blocks、app_users、push_subscriptions、app_notices、group_mention_push_eventsを対象に整理。
+- 42501発生時の案内をv1_12_11_migration.sqlへ統一し、不足テーブル名とDBエラー本文の一部を応答に含める。Edge Functionログにもmessage/details/hintを記録。
+- Supabase SQL Editorで新migrationを実行後、push-notifications Edge Functionを再Deployする必要がある。実DB適用・Push配信は未確認。
