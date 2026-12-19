@@ -1,3 +1,8 @@
+### 1.12.13 — 2026-12-19
+- グループホワイトボードの同期失敗を修正。実DBに残っていた`pg_column_size(board_data) <= 500000`制約を2MiB（2,097,152 bytes）へ拡張するSQL migrationを追加。
+- 既存の`merge_group_whiteboard` RPCおよびマージトリガーの2MiB上限とDB CHECK制約を統一。データ形式・件数制限・同時編集マージ・端末内キャッシュの処理は変更しない。
+- `supabase/v1_12_13_migration.sql`をSupabase SQL Editorで実行する必要がある。実DBへの適用後に同期を再試験すること。
+
 ### 1.12.12 — 2026-12-19
 - グループチャットのメンション通知で送信者本人を除外する仕様を削除。自分自身へのメンションも本人の全登録済みPush購読端末へ通知する。
 - 通知の重複を防ぐ既存の`group_mention_push_events`（メッセージID・受信者IDの一意制御）と、お知らせの`source_key`によるupsertを維持。通知送信に失敗した場合はPush送信済みマーカーを解除して再試行可能にする。
