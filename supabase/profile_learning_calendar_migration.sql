@@ -76,7 +76,7 @@ begin
     select coalesce(jsonb_agg(jsonb_build_object(
       'study_date',d.study_date,
       'total_seconds',d.total_seconds,
-      'time_ranges',d.public_time_ranges
+      'time_ranges',CASE WHEN v_profile.share_stats THEN d.public_time_ranges ELSE '[]'::jsonb END
     ) order by d.study_date), '[]'::jsonb)
     into v_daily
     from (
