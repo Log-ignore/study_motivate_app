@@ -518,3 +518,13 @@
 - 42501診断は不足テーブル名を抽出し、v1_12_11_migration.sqlとEdge Function再Deployを案内する。ログにはPostgreSQLのmessage/details/hintを記録し、レスポンスにはエラー本文の一部を付与。
 - バージョン表記、Service Workerキャッシュ、app-status、CSP SHA-256を1.12.11へ更新。
 - 未確認：Supabase SQL実行後の実権限、Edge Function再Deploy、実際のメンション通知・Push配信。Supabaseログが未共有のため、直前の42501が発生した正確なテーブルは確定していない。
+
+
+## v1.12.13 ホワイトボード同期容量制約の不一致修正（2026-12-19）
+- 利用者報告の同期エラー `new row for relation "group_whiteboards" violates check constraint "group_whiteboards_board_data_check1"` を調査。
+- Supabase実DBの制約定義を確認。board_dataがJSON objectである制約に加え、`pg_column_size(board_data) <= 500000`（約500KB）のCHECK制約が存在していた。
+- GitHub上のv1.12.8 migrationではRPCの入力検証とマージトリガーが2MiB（2,097,152 bytes）を許容しており、実DBの500KB制約と不一致であったことを特定。
+- `supabase/v1_12_13_migration.sql`を追加し、check1を2MiBへ拡張。既存行・端末キャッシュ・ホワイトボード内容はUPDATE/DELETEせず、制約定義のみ変更する。
+- アプリのデータ正規化、メモ・描画数上限、1ストロークの点数上限、削除マーカー、リセット時刻、同時編集マージ、ポーリング、Undo/Redo、消しゴム、個人用オフライン保存の処理は変更していない。
+- APP_VERSION、version.md、app-status.json、Service Workerキャッシュ名を1.12.13へ統一。インラインスクリプトのCSP SHA-256を再計算。
+- 静的確認済み：RPC/トリガーの2MiB上限と新CHECK制約を一致させる構成。未確認：Supabase SQLの実行、実端末での同期成功、2MiB境界、複数端末同時編集の実機試験。SQL適用までは同期エラーが解消したとは扱わない。
