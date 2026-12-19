@@ -1,12 +1,11 @@
 {
-  "version": "1.12.10",
+  "version": "1.12.11",
   "maintenance": false,
-  "message": "フレンド・グループ一覧の読み込み失敗時の表示と、メンション通知のDB権限診断を改善しました。",
+  "message": "グループメンション通知に必要なデータベース権限を補完しました。",
   "release_notes": [
-    "フレンド一覧とグループ一覧の読み込みを独立させ、一方の取得失敗がもう一方を隠さないよう修正",
-    "読み込みエラーを「データなし」と誤表示せず、エラー内容を画面に表示",
-    "グループメンション通知に必要なgroup_members・group_messagesのservice_role読み取り権限SQLを追加",
-    "メンション通知の42501診断でPostgreSQLの詳細情報も記録"
+    "メンション通知が使用する全テーブルのservice_role権限を見直し、不足分を補完",
+    "42501発生時に不足テーブル名とDBエラー情報を表示",
+    "Supabase SQL migrationとEdge Function再Deployが必要"
   ],
   "push_release_version": ""
 }
