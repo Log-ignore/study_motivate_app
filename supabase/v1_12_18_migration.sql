@@ -11,6 +11,9 @@ BEGIN
  IF NOT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='profiles' AND column_name='share_stats') THEN
   RAISE EXCEPTION 'profiles.share_statsがありません。先に初期構築SQLを実行してください。';
  END IF;
+ IF NOT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='group_members' AND column_name='share_stats_override') THEN
+  RAISE EXCEPTION 'group_members.share_stats_overrideがありません。先にsupabase/group_share_controls_migration.sqlを実行してください。';
+ END IF;
 END;
 $preflight$;
 create or replace function public.get_public_profile(p_user_id uuid,p_group_id uuid default null)
