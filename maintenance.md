@@ -1,3 +1,10 @@
+## v1.12.23 初期化停止・ログイン画面無反応の修正（2026-12-19）
+- 全HTMLの静的DOM参照を走査し、削除済みの学習分析フィルターfilterSubjectをsubjectsRefresh()が参照している問題を検出。
+- subjectsRefresh()は初期化時にも呼び出される共通関数。存在しない要素にselectFill()がアクセスしてinnerHTMLを書き込むためTypeErrorとなり、initOnline()等の後続初期化が中断する。
+- 残存参照を除去し、subjectsRefresh()は現在の学習画面で使用する教科チェック表示のみ更新するよう修正。分析フィルターの機能は復活させていない。
+- 認証処理・ログインAPI・イベント接続は変更せず、初期化経路を修復。
+- JavaScript構文、重複ID、静的な$()参照とHTML IDの照合、CSP SHA-256を再検証。
+
 ## v1.12.22 ログイン処理の競合修正・認証経路監査（2026-12-19）
 - ログイン不能の報告を受け、ログイン画面・authSignIn/authSignUp・finishLogin・authApi・initOnline・refreshOnlineSession・複数タブのrefresh排他処理・username-auth Edge Functionのログイン分岐を追跡。
 - v1.12.21の直前コミットと比較し、認証UI・認証API呼び出し・セッション更新処理は変更されていないことを確認。
