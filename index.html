@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f4f6fb">
 <meta name="referrer" content="strict-origin-when-cross-origin"><link rel="preconnect" href="https://yibfbtfmzhmfkdmnstoi.supabase.co" crossorigin><link rel="dns-prefetch" href="//yibfbtfmzhmfkdmnstoi.supabase.co"><meta name="description" content="Study Motivateは、学習時間・連続学習日数・教材の進捗・宿題・学習管理を記録し、日々の学習を可視化する無料の学習管理アプリです。">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'none'; form-action 'self'; script-src 'self' 'sha256-X6jpu0rntwgS4mANlN8BbST7ysd8FB7VWawNScmFFW4='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://yibfbtfmzhmfkdmnstoi.supabase.co; font-src 'self' data:; connect-src 'self' https://yibfbtfmzhmfkdmnstoi.supabase.co; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'none'; form-action 'self'; script-src 'self' 'sha256-eXLu3c4EsmBaNTUj75NUdlySHh1vU7DD0q/gvQN4DLs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://yibfbtfmzhmfkdmnstoi.supabase.co; font-src 'self' data:; connect-src 'self' https://yibfbtfmzhmfkdmnstoi.supabase.co; upgrade-insecure-requests">
 <title>Study Motivate | 学習を積み重ねる</title><link rel="icon" type="image/png" href="./fa/favion_new.png">
 <style>
 :root{--bg:#f4f6fb;--panel:#fff;--text:#20283a;--muted:#626d82;--line:#e6eaf1;--primary:#5968d9;--soft:#eef0ff;--green:#299b75;--orange:#df9845;--red:#d85e68;--shadow:0 8px 28px #25345b0b}
@@ -113,7 +113,7 @@ header{height:64px;background:#ffffffed;border-bottom:1px solid var(--line);disp
 <footer class="note" style="text-align:center;margin-top:25px">STUDY MOTIVATE · 計画・実行・記録・分析</footer></main></div>
 <div class="modalback" id="modal"><div class="modal"><h2 id="modalTitle"></h2><div id="modalBody"></div><div class="row" style="justify-content:flex-end;margin-top:14px"><button class="secondary" id="modalCancel">キャンセル</button><button class="primary" id="modalSave">保存</button></div></div></div><div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>
-(()=>{'use strict';const APP_VERSION='1.12.15';
+(()=>{'use strict';const APP_VERSION='1.12.16';
 let activeGroupId=null,activeProfileId=null,profileReturnPage='friends',groupPollTimer=null,groupTimerTick=null,groupTimerState=null,groupChatLoading=false,groupChatLoadSeq=0,groupChatPending=new Map(),groupProfileCache=new Map(),groupDetailLoadSeq=0,groupTimerLoadSeq=0,groupTimerLoading=false,adminStepUpToken=null,adminStepUpUntil=0,isAdminUser=false,selectedGroupImage=null,groupImageProcessSeq=0,groupImageProcessing=false,groupImageUrlCache=new Map(),presenceTimer=null,presenceBusy=false,updateReloadRequested=false,updateInProgress=false,pendingNetworkRequests=0,groupChatDraftGroupId=null,groupChatDraftPersisted=true,noticeView='updates';const KEY='studyMotivate.data.v2',OLD='studyMotivate.data.v1',SUPABASE_URL='https://yibfbtfmzhmfkdmnstoi.supabase.co',SUPABASE_KEY='sb_publishable_KNbMKwNW4MGcQAJHBIbkmw_2Mw6py14',SESSION_KEY='studyMotivate.username.session',AUTH_FUNCTION=SUPABASE_URL+'/functions/v1/username-auth';let onlineSession=null,onlineUser=null,analysisCloudUserId=null,analysisCloudLoadSeq=0,analysisCloudRecords=[],analysisCloudMaterials=[],analysisCloudLoaded=false,analysisCloudLoading=null,analysisCloudError='';try{const savedSession=localStorage.getItem(SESSION_KEY);if(savedSession)onlineSession=JSON.parse(savedSession)}catch(e){onlineSession=null}
 const defaults=()=>({version:2,records:[],materials:[],tasks:[],tests:[],journals:{},subjects:['全教科','数学','英語','国語','理科','社会','その他'],dailyGoal:60,weeklyGoal:10,bestStreak:0,settings:{}});let data=load(),timer={mode:'up',running:false,startAt:0,elapsed:0,target:25*60000,interval:null,segments:[],segmentStart:0,notified:[]},heatYear=Number(today().slice(0,4)),timerStateReady=!(onlineSession?.access_token&&!onlineUser?.id),timerStateRestoredKey='',timerStateWriteFailed=false,wbCacheWriteFailed=false,profileSettingsDirty=false;
 const $=id=>document.getElementById(id),uid=()=>crypto.randomUUID?crypto.randomUUID():'id-'+Date.now()+'-'+Math.random().toString(36).slice(2);function randomUuid(){if(crypto.randomUUID)return crypto.randomUUID();let b=new Uint8Array(16);if(crypto.getRandomValues)crypto.getRandomValues(b);else for(let i=0;i<16;i++)b[i]=Math.floor(Math.random()*256);b[6]=(b[6]&15)|64;b[8]=(b[8]&63)|128;let h=[...b].map(x=>x.toString(16).padStart(2,'0')).join('');return h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20)}
@@ -131,9 +131,9 @@ function fmtTime(ms){let s=Math.floor(Math.max(0,ms)/1000),h=Math.floor(s/3600);
 function seconds(r){
  if(!r||typeof r!=='object')return 0;
  const numeric=[
-  [r.seconds,1],[r.duration_seconds,1],[r.durationSeconds,1],[r.duration_sec,1],[r.durationSec,1],
-  [r.study_seconds,1],[r.studySeconds,1],[r.total_seconds,1],[r.elapsed_seconds,1],[r.elapsedSeconds,1],[r.timeSeconds,1],
-  [r.minutes,60],[r.duration_minutes,60],[r.durationMinutes,60],[r.study_minutes,60],[r.studyMinutes,60],
+  [r.seconds,1],[r.duration,1],[r.duration_seconds,1],[r.durationSeconds,1],[r.duration_sec,1],[r.durationSec,1],
+  [r.study_seconds,1],[r.studySeconds,1],[r.studyTimeSeconds,1],[r.total_seconds,1],[r.totalSeconds,1],[r.elapsed_seconds,1],[r.elapsedSeconds,1],[r.elapsedTimeSeconds,1],[r.timeSeconds,1],[r.time_seconds,1],
+  [r.minutes,60],[r.duration_minutes,60],[r.durationMinutes,60],[r.study_minutes,60],[r.studyMinutes,60],[r.duration_min,60],[r.studyDurationMinutes,60],
   [r.duration_ms,.001],[r.durationMs,.001],[r.elapsed_ms,.001],[r.elapsedMs,.001]
  ];
  for(const [value,multiplier] of numeric){
@@ -305,9 +305,8 @@ function renderAnalysis(){
  renderHeatmap();
  const analysisSubjectNames=[...new Set([...(Array.isArray(data.subjects)?data.subjects:[]),...records.flatMap(r=>[r.subject,...(Array.isArray(r.subjects)?r.subjects:[])]).map(x=>String(x||'').trim()).filter(Boolean)])];selectFill($('filterSubject'),analysisSubjectNames.map(subject=>({value:subject,label:subject})),'すべての教科');const subjectTotals=analysisSubjectNames.map(subject=>{
   const matched=records.filter(r=>{
-   if(r.subject!==undefined&&r.subject!==null&&String(r.subject).trim()!=='')return String(r.subject)===String(subject);
-   const names=Array.isArray(r.subjects)?r.subjects:[];
-   return names.includes(subject);
+   const names=[...(Array.isArray(r.subjects)?r.subjects:[]),r.subject].filter(x=>x!==undefined&&x!==null&&String(x).trim()!=='').map(x=>String(x).trim());
+   return names.includes(String(subject));
   });
   return {name:subject,sec:total(matched)};
  }).filter(x=>x.sec>0);
@@ -315,7 +314,7 @@ function renderAnalysis(){
  if(jukuTotal)subjectTotals.push({name:'塾',sec:jukuTotal});
  subjectTotals.sort((a,b)=>b.sec-a.sec);
  $('subjectAnalysis').innerHTML=subjectTotals.length?subjectTotals.map(x=>'<div class="progressline"><span>'+esc(x.name)+'</span><div class="bar"><i style="width:'+x.sec/Math.max(1,...subjectTotals.map(z=>z.sec))*100+'%"></i></div><b>'+fmtMin(x.sec/60)+'</b></div>').join(''):'<div class="empty">データがありません。</div>';
- const analysisMaterials=[...(Array.isArray(data.materials)?data.materials:[])];for(const item of analysisCloudMaterials)if(!analysisMaterials.some(x=>x.id===item.id))analysisMaterials.push(item);const materialTotals=analysisMaterials.map(item=>({name:item.name,sec:total(records.filter(r=>r.materialId===item.id))})).filter(x=>x.sec>0).sort((a,b)=>b.sec-a.sec);
+ const analysisMaterials=[...(Array.isArray(data.materials)?data.materials:[])];for(const item of analysisCloudMaterials)if(!analysisMaterials.some(x=>x.id===item.id))analysisMaterials.push(item);const materialTotals=analysisMaterials.map(item=>({name:item.name,sec:total(records.filter(r=>String(r.materialId||'')===String(item.id)||(!r.materialId&&String(r.materialName||r.material||'').trim()===String(item.name||'').trim())))})).filter(x=>x.sec>0).sort((a,b)=>b.sec-a.sec);
  $('materialAnalysis').innerHTML=materialTotals.length?materialTotals.map(x=>'<div class="progressline"><span>'+esc(x.name)+'</span><div class="bar"><i style="width:'+x.sec/Math.max(1,...materialTotals.map(z=>z.sec))*100+'%"></i></div><b>'+fmtMin(x.sec/60)+'</b></div>').join(''):'<div class="empty">教材に紐づく記録がありません。</div>';
  renderAnalysisRecords();
 }
@@ -650,6 +649,6 @@ window.addEventListener('online',()=>{updateNetworkStatus();if(wbMode==='group'&
 window.addEventListener('offline',()=>{updateNetworkStatus();if(wbMode==='group')setWhiteboardStatus('オフライン：編集内容は端末に一時保存されます。接続回復後に同期します。')});
 function updateNetworkStatus(){let el=$('networkStatus');if(!el)return;el.textContent=navigator.onLine?'オンライン':'オフライン';el.style.background=navigator.onLine?'var(--soft)':'#fff0e8';el.style.color=navigator.onLine?'var(--status-text)':'#9a3d1d'}
 
-updateNetworkStatus();loadWhiteboard('personal');window.addEventListener('pagehide',persistTimerState);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')persistTimerState()});$('studySubjectChecks').addEventListener('change',persistTimerState);['studyMaterial','studyUnit','studyStartPage','studyEndPage','studyNote'].forEach(id=>{const el=$(id);el?.addEventListener('input',persistTimerState);el?.addEventListener('change',persistTimerState)});
+renderHeatmap();updateNetworkStatus();loadWhiteboard('personal');window.addEventListener('pagehide',persistTimerState);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')persistTimerState()});$('studySubjectChecks').addEventListener('change',persistTimerState);['studyMaterial','studyUnit','studyStartPage','studyEndPage','studyNote'].forEach(id=>{const el=$(id);el?.addEventListener('input',persistTimerState);el?.addEventListener('change',persistTimerState)});
 })();
 </script></body></html>
