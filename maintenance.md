@@ -9,7 +9,7 @@
 ## v1.12.18 共有範囲の修正・学習分析の再修正（2026-12-19）
 - グループオーナーの強制共有のみで有効になった場合、`study_daily_stats`の日別・教科別集計は共有するが、`time_ranges`は空配列として返すよう`get_public_profile`を修正。本人の`profiles.share_stats=true`の場合だけ学習時間帯を返す。
 - フロントの`syncSharedStats()`も、`shareTimeline`を本人の`share_stats`だけで判定。グループ強制共有は集計値の同期を許可するが、時間帯は送信しない。
-- `supabase/v1_12_18_migration.sql`を追加。既存Supabase DBではSQL Editorでこのファイルを全文一度実行する必要がある。データ削除・既存の集計値変更は行わず、公開レスポンスを制御する関数のみ更新する。
+- `supabase/v1_12_18_migration.sql`を追加。既存Supabase DBではSQL Editorでこのファイルを全文一度実行する必要がある。データ削除・既存の集計値変更は行わず、公開レスポンスを制御する関数のみ更新する。 SQLには`sanitize_shared_time_ranges`、`study_daily_stats.time_ranges`、`profiles.share_stats`、`group_members.share_stats_override`の事前確認を入れ、前提不足時は不足内容を示して中断する。
 - `supabase/security_stability_hardening_migration.sql`と`supabase/profile_learning_calendar_migration.sql`にも同じ公開範囲判定を反映し、再適用時の仕様逆戻りを防止。
 - 学習分析について、バックアップ取得失敗時も日別集計へフォールバック、失敗後の再試行、教科別重複計上防止、登録一覧から消えた教材の集計、教科検索完全一致を実装。
 - 静的検証：JS構文、HTML ID重複・参照欠落なし、重複関数なし。分析の合成データテストで30分記録の月・年・平均・教科・教材集計を確認。クラウドバックアップ権限エラー時に日別集計を取得する模擬テストを実施。
