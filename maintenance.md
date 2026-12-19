@@ -500,3 +500,12 @@
 - ガイド・報告に一覧が見えない場合の確認事項を追加。データが削除されたと誤認して再登録・削除を行わないよう案内。
 - CSP SHA-256は変更後の単一インラインスクリプトから再計算。Service Workerキャッシュ、app-status.json、version.md、APP_VERSIONを1.12.10へ統一。
 - 静的確認：loadSocial/loadGroupsの独立実行、Edge Functionの42501診断、migration GRANT、バージョン整合、CSPハッシュ一致を確認。Supabase実DBのGRANT状態、実際の42501発生テーブル、ユーザーのレコード残存状況、実端末表示、Edge Function再Deploy、Push実配信は未確認。
+
+
+## v1.12.11 メンション通知のDB権限を全面補完（2026-12-19）
+- v1.12.10のGRANT対象はgroup_messages/group_membersのみであり、メンション処理の後続クエリで使用するprofiles、study_groups、blocks、app_users、push_subscriptions、app_notices、group_mention_push_eventsの権限が不足する可能性が残っていた。
+- Edge Functionのgroup_mention_event処理を全行追跡し、読み取り対象7テーブル、通知INSERT、重複防止イベントのSELECT/INSERT/DELETE、期限切れPush購読のDELETEを整理。service_roleへ必要な操作だけを付与するv1_12_11 migrationを追加。
+- 初期構築SQLにも同じ権限を反映。authenticated/anonの権限やRLSポリシーは変更しない。
+- 42501診断は不足テーブル名を抽出し、v1_12_11_migration.sqlとEdge Function再Deployを案内する。ログにはPostgreSQLのmessage/details/hintを記録し、レスポンスにはエラー本文の一部を付与。
+- バージョン表記、Service Workerキャッシュ、app-status、CSP SHA-256を1.12.11へ更新。
+- 未確認：Supabase SQL実行後の実権限、Edge Function再Deploy、実際のメンション通知・Push配信。Supabaseログが未共有のため、直前の42501が発生した正確なテーブルは確定していない。
