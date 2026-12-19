@@ -428,4 +428,4 @@ GRANT EXECUTE ON FUNCTION public.claim_push_subscription(uuid,text,jsonb) TO ser
 
 
 -- v1.12.5: メンションPush Edge Functionによるメッセージ参照（service_role専用）
-GRANT SELECT ON TABLE public.group_messages TO service_role;
+GRANT SELECT ON TABLE public.group_members, public.group_messages TO service_role;
