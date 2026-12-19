@@ -354,6 +354,13 @@ create policy "group_members_leave_self" on public.group_members for delete to a
 
 grant usage on schema public to authenticated;
 grant select, insert, update, delete on public.profiles, public.blocks, public.user_data, public.study_daily_stats, public.study_reactions, public.study_groups, public.group_members to authenticated;
+
+-- Push通知Edge Function（service_role）がメンション処理で利用する最小権限
+GRANT USAGE ON SCHEMA public TO service_role;
+GRANT SELECT ON TABLE public.group_messages, public.group_members, public.profiles, public.study_groups, public.blocks, public.app_users, public.push_subscriptions TO service_role;
+GRANT INSERT ON TABLE public.app_notices TO service_role;
+GRANT SELECT, INSERT, DELETE ON TABLE public.group_mention_push_events TO service_role;
+GRANT DELETE ON TABLE public.push_subscriptions TO service_role;
 grant select, delete on public.friend_requests to authenticated;
 grant insert (requester_id, recipient_id, status) on public.friend_requests to authenticated;
 grant update (status, updated_at) on public.friend_requests to authenticated;
