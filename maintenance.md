@@ -1,3 +1,13 @@
+## v1.12.22 ログイン処理の競合修正・認証経路監査（2026-12-19）
+- ログイン不能の報告を受け、ログイン画面・authSignIn/authSignUp・finishLogin・authApi・initOnline・refreshOnlineSession・複数タブのrefresh排他処理・username-auth Edge Functionのログイン分岐を追跡。
+- v1.12.21の直前コミットと比較し、認証UI・認証API呼び出し・セッション更新処理は変更されていないことを確認。
+- 問題点：ログイン・新規登録の開始前ガードが、訪問計測・お知らせ取得など無関係な通信も含むpendingNetworkRequests全体を確認していた。通信が一つでも進行中だとログインを開始できず、タイミング依存でログイン不能に見える競合が発生する。
+- 修正：未ログイン状態でのログイン・新規登録・finishLoginでは、pendingNetworkRequestsだけをアカウント切替阻止条件から除外。タイマー、未保存入力、ホワイトボード未同期、画像圧縮、チャット下書き、プロフィール未保存、統計同期、更新処理などの保護条件は維持。ログイン済みアカウントの切替では従来どおり通信中の切替を禁止。
+- CSP SHA-256を修正後のインラインJavaScriptから再計算。abcテストベクトルのSHA-256が既知値と一致する実装で算出し、HTMLに記載した値と再計算値の一致を確認。
+- 認証Edge Functionのコードは変更なし。ログイン処理のDB参照・PBKDF2・試行制限・アカウント停止確認・JWT発行・refresh token保存は維持。Supabase SQLとEdge Functionの変更はないため、SQL実行・再Deploy不要。
+- 静的確認：ログインボタンIDが1件、authSignInイベント接続あり、login API呼び出しあり、finishLogin応答検証あり、認証コードが直前版から不変であること、バージョン・CSP・Service Workerキャッシュの整合を確認。
+- 未確認：GitHub Pages実配信後の実ブラウザログイン、実Supabase Edge Functionログ、対象アカウントの状態・パスワード一致。これらは接続先の稼働状態に依存するため、ソースだけでは保証できない。
+
 ## v1.12.21 学習分析機能の削除（2026-12-19）
 - 「学習分析」ナビゲーション、page-analysisセクション、統計カード、ヒートマップ、教科別・教材別集計、学習履歴検索を削除。
 - 分析専用のanalysisCloud状態、loadAnalysisCloudData、renderAnalysis、renderAnalysisRecords、フィルターイベント、分析専用削除処理、ヒートマップ描画、日別タイムラインを削除。
