@@ -1,5 +1,5 @@
 'use strict';
-const CACHE_NAME='study-motivate-shell-v1.12.22';
+const CACHE_NAME='study-motivate-shell-v1.12.23';
 self.addEventListener('install',event=>{event.waitUntil((async()=>{const cache=await caches.open(CACHE_NAME);const appUrl=new URL('./',self.registration.scope).href;await cache.add(appUrl);try{await cache.add(new URL('./fa/favion_new.png',self.registration.scope).href)}catch(e){}})())});
 self.addEventListener('message',event=>{if(event.data?.type==='SKIP_WAITING')self.skipWaiting()});
 self.addEventListener('activate',event=>{event.waitUntil((async()=>{await self.clients.claim();for(const key of await caches.keys())if(key.startsWith('study-motivate-')&&key!==CACHE_NAME)await caches.delete(key)})())});
