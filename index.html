@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f4f6fb">
 <meta name="referrer" content="strict-origin-when-cross-origin"><link rel="preconnect" href="https://yibfbtfmzhmfkdmnstoi.supabase.co" crossorigin><link rel="dns-prefetch" href="//yibfbtfmzhmfkdmnstoi.supabase.co"><meta name="description" content="Study Motivateは、学習時間・連続学習日数・教材の進捗・宿題・学習管理を記録し、日々の学習を可視化する無料の学習管理アプリです。">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'none'; form-action 'self'; script-src 'self' 'sha256-w+9vYViDHPgJSLmvfkQQFxKJJjxuwGsItB52pj3NWs8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://yibfbtfmzhmfkdmnstoi.supabase.co; font-src 'self' data:; connect-src 'self' https://yibfbtfmzhmfkdmnstoi.supabase.co; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'none'; form-action 'self'; script-src 'self' 'sha256-y0rjNI1WTWiAjDQAn8nOhIX0qp5u+Q8nFrkf54oVigQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://yibfbtfmzhmfkdmnstoi.supabase.co; font-src 'self' data:; connect-src 'self' https://yibfbtfmzhmfkdmnstoi.supabase.co; upgrade-insecure-requests">
 <title>Study Motivate | 学習を積み重ねる</title><link rel="icon" type="image/png" href="./fa/favion_new.png">
 <style>
 :root{--bg:#f4f6fb;--panel:#fff;--text:#20283a;--muted:#626d82;--line:#e6eaf1;--primary:#5968d9;--soft:#eef0ff;--green:#299b75;--orange:#df9845;--red:#d85e68;--shadow:0 8px 28px #25345b0b}
@@ -547,13 +547,14 @@ function validSharedTimeRange(range){
  return Number.isFinite(start)&&Number.isFinite(end)&&end>start
   ?{startAt:new Date(start).toISOString(),endAt:new Date(end).toISOString()}:null;
 }
-function legacyJukuSeconds(row){
+function legacyJukuSeconds(row,allowSubjectFallback=false){
  const ranges=Array.isArray(row?.time_ranges)?row.time_ranges:[];
  const explicit=ranges.filter(x=>x?.kind==='juku').reduce((sum,x)=>{
   const start=new Date(x.start_at||x.startAt||'').getTime(),end=new Date(x.end_at||x.endAt||'').getTime();
   return sum+(Number.isFinite(start)&&Number.isFinite(end)&&end>start?(end-start)/1000:0);
  },0);
  if(explicit>0)return Math.min(86400,Math.round(explicit));
+ if(!allowSubjectFallback)return 0;
  const subjectSeconds=row?.subject_seconds&&typeof row.subject_seconds==='object'&&!Array.isArray(row.subject_seconds)?row.subject_seconds:{};
  return Math.min(86400,Math.max(0,Math.round(Number(subjectSeconds['塾'])||0)));
 }
@@ -565,6 +566,7 @@ async function syncSharedStats(silent=false){
   const profileRows=await sbApi('profiles?select=share_stats&id=eq.'+encodeURIComponent(syncUserId));
   if(onlineUser?.id!==syncUserId)return;
   const shareTimeline=!!profileRows?.[0]?.share_stats;
+  const forcedGroupShare=!shareTimeline&&(await sbApi('group_members?select=share_stats_override&user_id=eq.'+encodeURIComponent(syncUserId))).some(member=>member.share_stats_override===true);
   const existing=await fetchExistingDailyStats(syncUserId);
   if(onlineUser?.id!==syncUserId)return;
   const existingByDate=new Map(existing.rows.map(row=>[String(row.study_date),row]));
@@ -610,7 +612,7 @@ async function syncSharedStats(silent=false){
   for(const studyDate of [...allDates].sort()){
    const previous=existingByDate.get(studyDate)||null,local=localDays.get(studyDate)||null;
    const previousSubjects=previous?.subject_seconds&&typeof previous.subject_seconds==='object'&&!Array.isArray(previous.subject_seconds)?{...previous.subject_seconds}:{};
-   const previousJuku=previous?(existing.hasJukuColumn?Math.max(0,Number(previous.juku_seconds)||0):legacyJukuSeconds(previous)):0;
+   const previousJuku=previous?(existing.hasJukuColumn?Math.max(0,Number(previous.juku_seconds)||0):legacyJukuSeconds(previous,forcedGroupShare)):0;
    const studySeconds=local?local.study_seconds:Math.max(0,(Number(previous?.total_seconds)||0)-previousJuku);
    const jukuSeconds=newJukuByDate.get(studyDate)||0;
    const subjectSeconds=local?{...local.subject_seconds}:previousSubjects;

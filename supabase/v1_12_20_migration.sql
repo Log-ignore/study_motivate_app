@@ -16,19 +16,39 @@ BEGIN
   END IF;
 END
 $migration$;
--- 旧形式の教科別「塾」時間を専用列へ移す。total_secondsはこの段階では変更せず、
--- 新クライアントの同期時に旧塾時間分を差し引いて再計算する。
-UPDATE public.study_daily_stats
+-- 本人共有が有効な旧行はtime_rangesのjuku区間から秒数を復元する。
+-- グループ強制共有のみの旧行はtime_rangesが非公開なので、共有強制対象に限り
+-- 旧subject_secondsの「塾」を移行値として扱う。通常の教科「塾」は誤認しない。
+UPDATE public.study_daily_stats AS stats
 SET juku_seconds = LEAST(
-  total_seconds, 86400,
+  stats.total_seconds, 86400,
   GREATEST(0, CASE
-    WHEN subject_seconds ? '塾'
-     AND (subject_seconds->>'塾') ~ '^[0-9]+([.][0-9]+)?$'
-    THEN ROUND((subject_seconds->>'塾')::numeric)::integer
+    WHEN EXISTS (
+      SELECT 1
+      FROM jsonb_array_elements(
+        CASE WHEN jsonb_typeof(stats.time_ranges)='array' THEN stats.time_ranges ELSE '[]'::jsonb END
+      ) AS item(value)
+      WHERE item.value->>'kind'='juku'
+    ) THEN (
+      SELECT ROUND(COALESCE(SUM(GREATEST(0,EXTRACT(EPOCH FROM (
+        (item.value->>'end_at')::timestamptz-(item.value->>'start_at')::timestamptz
+      )))),0))::integer
+      FROM jsonb_array_elements(
+        CASE WHEN jsonb_typeof(stats.time_ranges)='array' THEN stats.time_ranges ELSE '[]'::jsonb END
+      ) AS item(value)
+      WHERE item.value->>'kind'='juku'
+        AND item.value->>'start_at' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T'
+        AND item.value->>'end_at' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T'
+    )
+    WHEN EXISTS (
+      SELECT 1 FROM public.group_members gm
+      WHERE gm.user_id=stats.user_id AND gm.share_stats_override IS TRUE
+    )
+     AND stats.subject_seconds ? '塾'
+     AND (stats.subject_seconds->>'塾') ~ '^[0-9]+([.][0-9]+)?$'
+    THEN ROUND((stats.subject_seconds->>'塾')::numeric)::integer
     ELSE 0
   END)
 )
-WHERE juku_seconds = 0
-  AND jsonb_typeof(subject_seconds) = 'object'
-  AND subject_seconds ? '塾';
+WHERE stats.juku_seconds=0;
 COMMIT;
