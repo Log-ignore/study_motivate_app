@@ -2,7 +2,10 @@
 -- 設定をオンからオフへ戻した際、共有ランキングに塾時間だけが残る問題を防ぐ。
 BEGIN;
 ALTER TABLE public.study_daily_stats
-  ADD COLUMN IF NOT EXISTS juku_seconds integer NOT NULL DEFAULT 0;
+  ADD COLUMN IF NOT EXISTS juku_seconds integer NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS time_ranges jsonb NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE public.group_members
+  ADD COLUMN IF NOT EXISTS share_stats_override boolean;
 DO $migration$
 BEGIN
   IF NOT EXISTS (

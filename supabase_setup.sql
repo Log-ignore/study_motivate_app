@@ -45,6 +45,7 @@ create table if not exists public.study_daily_stats (
   total_seconds integer not null default 0 check (total_seconds >= 0 and total_seconds <= 86400),
   juku_seconds integer not null default 0 check (juku_seconds >= 0 and juku_seconds <= 86400),
   subject_seconds jsonb not null default '{}'::jsonb check (jsonb_typeof(subject_seconds) = 'object'),
+  time_ranges jsonb not null default '[]'::jsonb check (jsonb_typeof(time_ranges) = 'array'),
   updated_at timestamptz not null default now(),
   primary key (user_id, study_date)
 );
@@ -71,6 +72,7 @@ create table if not exists public.group_members (
   group_id uuid not null references public.study_groups(id) on delete cascade,
   user_id uuid not null references auth.users(id) on delete cascade,
   role text not null default 'member' check (role in ('owner','member')),
+  share_stats_override boolean,
   joined_at timestamptz not null default now(),
   primary key (group_id, user_id)
 );
