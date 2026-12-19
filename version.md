@@ -1,3 +1,12 @@
+### 1.12.10 — 2026-12-19
+- フレンド・グループの読み込みを独立実行に変更。フレンド関連RPCやテーブルの取得が失敗してもグループ一覧の読み込みを続行し、逆の場合もフレンド一覧を維持する。
+- 読み込み失敗時に「フレンドはいません」「グループはありません」と誤表示しないよう、エラー内容を一覧領域に表示。ログイン処理自体は継続し、読み込みエラーとデータ削除を区別。
+- 従来のloadSocial()はブロック一覧→フレンド申請→プロフィール等を直列取得し、最後にloadGroups()を呼び出していた。途中の一つの取得が失敗すると、最後のloadGroups()まで到達せず、フレンドとグループの両方が未描画になる構造を修正。フレンド解除・ブロック・グループ削除等のデータ変更処理は追加していない。
+- メンションEdge Functionがgroup_messagesに加えてgroup_membersもSELECTすることを確認。42501の原因となり得る両テーブルについてservice_roleのSELECT権限を付与するmigrationを追加。
+- Edge Functionの42501診断を改善し、messageだけでなくdetails・hintも含めて不足テーブルを記録。メンション通知の権限不足時はv1_12_10_migration.sqlを案内。
+- 「ガイド・報告」にフレンド・グループ一覧の表示不具合と、データ削除と読み込み失敗の区別を追記。
+- Supabase SQL Editorでsupabase/v1_12_10_migration.sqlを実行し、push-notifications Edge Functionを再Deployする必要がある。実Supabaseへの適用・実Push配信は未確認。
+
 ### 1.12.9 — 2026-12-19
 - グループチャットのメンション通知でEdge FunctionがDB例外を握りつぶしていたため、PostgreSQLエラーコードに応じて不足するSQL migrationを識別できるよう改善。
 - メンションPushの送信失敗だけでなく、テーブル・権限・source_key一意インデックス不足も判別可能にし、Edge Functionログへaction・code・details・hintを記録。
@@ -25,9 +34,9 @@
 
 ## 現在のバージョン
 
-- **1.12.9**
+- **1.12.10**
 - 公開日：2026-12-19
-- 状態：GitHub反映済み・Edge Function再Deploy待ち
+- 状態：GitHub反映済み・Supabase SQL適用とEdge Function再Deploy待ち
 
 ## 変更履歴
 
