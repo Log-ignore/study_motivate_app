@@ -83,17 +83,13 @@ create table if not exists public.group_whiteboards (
   check(pg_column_size(board_data)<=500000)
 );
 alter table public.group_whiteboards enable row level security;
-revoke all on public.group_whiteboards from public,anon;
-grant select,insert,update on public.group_whiteboards to authenticated;
+revoke all on public.group_whiteboards from public,anon,authenticated;
+grant select on public.group_whiteboards to authenticated;
+grant all on public.group_whiteboards to service_role;
 drop policy if exists group_whiteboards_member_read on public.group_whiteboards;
 create policy group_whiteboards_member_read on public.group_whiteboards for select to authenticated using(public.is_group_member(auth.uid(),group_id));
 drop policy if exists group_whiteboards_member_insert on public.group_whiteboards;
-create policy group_whiteboards_member_insert on public.group_whiteboards for insert to authenticated with check(public.is_group_member(auth.uid(),group_id) and updated_by=auth.uid());
 drop policy if exists group_whiteboards_member_update on public.group_whiteboards;
-create policy group_whiteboards_member_update on public.group_whiteboards for update to authenticated using(public.is_group_member(auth.uid(),group_id)) with check(public.is_group_member(auth.uid(),group_id) and updated_by=auth.uid());
-create or replace function public.touch_group_whiteboard_updated_at()
-returns trigger language plpgsql set search_path = ''
-as $fn$ begin new.updated_at=now(); return new; end; $fn$;
 drop trigger if exists group_whiteboards_touch_updated_at on public.group_whiteboards;
 create trigger group_whiteboards_touch_updated_at before update on public.group_whiteboards
 for each row execute function public.touch_group_whiteboard_updated_at();
