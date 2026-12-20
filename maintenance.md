@@ -1,3 +1,10 @@
+## 2026-12-21 — v1.12.36 更新時のバージョン不整合対策
+- v1.12.35のindex.html・app-status.json・sw.jsが個別コミットで反映されていたことを確認。公開反映の途中で異なるバージョンが混在し得るため、関連ファイルをGit Tree APIで単一コミットにまとめて更新。
+- Service Workerのinstall時に最新HTMLをcache:'reload'で取得し、HTML内APP_VERSIONとService Workerのキャッシュバージョンが一致する場合だけ新キャッシュを作成する。不一致時はinstallを失敗させ、稼働中キャッシュを削除・切替しない。
+- ナビゲーション応答もアプリ本体のバージョン一致を確認してからキャッシュする。app-status.jsonは従来どおりno-storeで取得する。
+- 既存の学習タイマー、認証、同期、通知、グループ、ホワイトボード等の処理は変更していない。リリースPush・自動お知らせは無効。
+- 静的検査：APP_VERSIONとapp-status.jsonとCACHE_NAMEの一致、CSP SHA-256の再計算、2本のインラインJavaScript構文、Service Worker構文を確認。実ブラウザ確認は未実施。
+
 ## v1.12.35 キャッシュ更新と起動確認の改善（2026-12-21）
 - Service Workerのキャッシュ名を新しいバージョンへ変更し、旧キャッシュからの起動を避ける。
 - アプリ本体のAPP_VERSION変更に合わせ、2本のインラインJavaScriptのSHA-256を再計算してCSPへ登録。
