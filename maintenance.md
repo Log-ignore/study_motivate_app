@@ -1,9 +1,3 @@
-## v1.12.34 プライバシーポリシーへのリンク追加（2026-12-21）
-- 「ガイド・報告」タブにプライバシーポリシーへのリンクを追加。別タブで `privacy.html` を開く。
-- 認証・学習記録・通知・共有など既存機能の処理は変更しない。
-- APP_VERSION、app-status.json、Service Workerキャッシュ名を1.12.34へ更新。release_notice_versionは空欄のままとし、自動リリース告知・Push告知は発行しない。
-- HTMLリンク追加のみのためCSPインラインスクリプトの内容・SHA-256は変更しない。
-
 ## v1.12.33 ボタン無反応・JavaScript起動拒否の修正（2026-12-21）
 - 原因：Content-Security-Policyに登録されたインラインJavaScriptのSHA-256ハッシュが実際のスクリプトと不一致となり、ブラウザがアプリ本体スクリプトを拒否していた。
 - 対応：head内テーマ初期化スクリプトとアプリ本体スクリプトのUTF-8 SHA-256を再計算し、CSPへ正しい値を設定。APP_VERSION・app-status.json・Service Workerキャッシュ名を1.12.33へ統一。
