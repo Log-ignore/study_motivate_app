@@ -1,7 +1,7 @@
 {
-  "version": "1.12.33",
+  "version": "1.12.34",
   "maintenance": false,
-  "message": "アプリの安定性を改善しました。",
+  "message": "プライバシーポリシーへのリンクを追加しました。",
   "release_notes": [],
   "push_release_version": "",
   "release_notice_version": ""
