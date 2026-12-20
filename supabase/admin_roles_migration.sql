@@ -20,7 +20,7 @@ begin
  if p_action='grant' then
   if v_target.is_disabled is true then raise exception '停止中のアカウントには権限を付与できません'; end if;
   if coalesce(v_target.is_admin,false) then raise exception '対象者は既に管理者です'; end if;
-  update public.app_users set is_admin=true,admin_role='admin' where id=p_target_id and is_admin is false;
+  update public.app_users set is_admin=true,admin_role='admin' where id=p_target_id and coalesce(is_admin,false)=false;
   if not found then raise exception '対象アカウントの状態が変わったため中止しました'; end if;
   return jsonb_build_object('ok',true,'role','admin');
  elsif p_action='revoke' then
