@@ -61,7 +61,7 @@ declare
  v_user_id uuid;
  v_is_disabled boolean;
 begin
- if p_old_token_hash !~ '^[0-9a-f]{64} or p_new_token_hash !~ '^[0-9a-f]{64} or p_old_token_hash=p_new_token_hash then
+ if coalesce(p_old_token_hash,'') !~ '^[0-9a-f]{64}$' or coalesce(p_new_token_hash,'') !~ '^[0-9a-f]{64}$' or p_old_token_hash=p_new_token_hash then
   raise exception 'refresh token hash is invalid';
  end if;
 
