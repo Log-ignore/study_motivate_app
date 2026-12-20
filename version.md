@@ -1,3 +1,10 @@
+## v1.12.37 Service Workerの不整合HTML配信防止（2026-12-21）
+- ナビゲーション時、ネットワークから取得したindex.htmlのAPP_VERSIONが現在のService Workerと異なる場合、従来はキャッシュ保存を避けるだけで、不一致のHTML自体はそのまま返していた問題を修正。
+- バージョン不一致時は現在のService Workerが検証済みのキャッシュ済みHTMLへフォールバック。検証済みキャッシュもない場合は503を返し、異なる版のアプリを誤って実行しないよう変更。
+- オフライン時に有効なアプリキャッシュがない場合も、原因が分かる503応答を返す。
+- 通常ページ、app-status.jsonのno-store、Push通知、通知クリック、更新時の保存保護は維持。
+- index.html・sw.js・app-status.json・version.md・maintenance.mdを単一コミットで反映。CSPハッシュとインラインJavaScript構文を再検証。実ブラウザ・Pages CDNでの確認は未実施。
+
 ## v1.12.36 更新処理のバージョン整合性検証（2026-12-21）
 - v1.12.35の関連ファイルが別々のコミットで公開されていたため、公開更新中にindex.html・app-status.json・sw.jsのバージョンが一時的に食い違う可能性を確認。
 - アプリ本体・更新状態JSON・Service Worker・保守記録を単一コミットで同時反映する方式に変更。

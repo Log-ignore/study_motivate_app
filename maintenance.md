@@ -1,3 +1,10 @@
+## 2026-12-21 — v1.12.37 Service Workerの不整合HTML配信防止
+- v1.12.36のService Worker fetch処理を精査。ナビゲーション時に取得HTMLのAPP_VERSION不一致を検知しても、キャッシュ保存を避けるだけで、取得した不一致HTML自体はレスポンスとして返していた。
+- 不一致HTMLは返さず、現在のService Workerと同じバージョンを検証済みキャッシュから返す。検証済みキャッシュがない場合は503を返し、混在バージョンのアプリを実行しない。
+- オフラインでキャッシュもない場合の応答を明示。通常ページ遷移、app-status.jsonのno-store、Push通知、通知クリック、更新保護処理は維持。
+- APP_VERSION/CACHE_NAME/app-status.jsonを1.12.37に統一し、5ファイルをGit Tree APIで単一コミットとして反映。
+- 静的検査：インラインJavaScript構文、CSPハッシュ、SW構文、バージョン整合性を確認。実ブラウザ試験は未実施。
+
 ## 2026-12-21 — v1.12.36 更新時のバージョン不整合対策
 - v1.12.35のindex.html・app-status.json・sw.jsが個別コミットで反映されていたことを確認。公開反映の途中で異なるバージョンが混在し得るため、関連ファイルをGit Tree APIで単一コミットにまとめて更新。
 - Service Workerのinstall時に最新HTMLをcache:'reload'で取得し、HTML内APP_VERSIONとService Workerのキャッシュバージョンが一致する場合だけ新キャッシュを作成する。不一致時はinstallを失敗させ、稼働中キャッシュを削除・切替しない。
