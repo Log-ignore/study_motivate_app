@@ -1,9 +1,6 @@
-## v1.12.31 管理者権限の階層化（2026-12-20）
+## v1.12.32 管理者権限の共通化（2026-12-20）
+- 管理者の階層・譲渡を廃止。全管理者を対等な共通権限に統一し、権限操作をDBトランザクションで直列化。
 - ガイド・報告を確認し、削除済みの学習記録タブ・修正機能に関する古い説明を削除。管理者権限の操作条件を追記。
-- `app_users.admin_role`を追加し、`owner`と`admin`を区別。既存管理者は通常管理者へ移行し、既存管理者のうち最も古い有効アカウントを初期オーナーに設定する。
-- `manage_admin_role` RPCはSECURITY DEFINER・空search_path・service_role限定。トランザクション単位のadvisory lockと対象行ロックで、付与・解除・譲渡の競合を直列化する。
-- オーナーは常に1人。譲渡は旧オーナーを通常管理者へ変更してから譲渡先をオーナーにする同一トランザクションで実行。停止中アカウントへの付与も拒否。
-- 管理者機能に独立した管理者権限管理画面を追加。画面表示・権限操作ともオーナーをサーバー側で再検証し、操作時は5分以内の再認証を要求する。
 - アカウント停止・パスワード再設定は管理者への権限昇格と競合した場合に更新条件で拒否する。
 - SQL Editorで`supabase/admin_roles_migration.sql`を実行後、`username-auth` Edge Functionを再Deployする。
 - 静的検査のみ。実DB migration・Edge Function Deploy・複数端末同時操作・実機の権限境界確認は未実施。
@@ -107,7 +104,6 @@
 - 未検証：実Chrome複数タブでのSupabase実セッション更新。Web Locks API非対応ブラウザのクロスタブ競合は従来動作のまま。
 
 ## v1.12.18 共有範囲の修正・学習分析の再修正（2026-12-19）
-- グループオーナーの強制共有のみで有効になった場合、`study_daily_stats`の日別・教科別集計は共有するが、`time_ranges`は空配列として返すよう`get_public_profile`を修正。本人の`profiles.share_stats=true`の場合だけ学習時間帯を返す。
 - フロントの`syncSharedStats()`も、`shareTimeline`を本人の`share_stats`だけで判定。グループ強制共有は集計値の同期を許可するが、時間帯は送信しない。
 - `supabase/v1_12_18_migration.sql`を追加。既存Supabase DBではSQL Editorでこのファイルを全文一度実行する必要がある。データ削除・既存の集計値変更は行わず、公開レスポンスを制御する関数のみ更新する。 SQLには`sanitize_shared_time_ranges`、`study_daily_stats.time_ranges`、`profiles.share_stats`、`group_members.share_stats_override`の事前確認を入れ、前提不足時は不足内容を示して中断する。
 - `supabase/security_stability_hardening_migration.sql`と`supabase/profile_learning_calendar_migration.sql`にも同じ公開範囲判定を反映し、再適用時の仕様逆戻りを防止。
@@ -140,7 +136,6 @@
 ## v1.12.12 自己メンション通知・管理者グループ一覧（2026-12-19）
 - メンション対象抽出の`p.id !== actor.id`条件を削除し、送信者本人も対象に含めた。グループ参加者の照合、アカウント停止者除外、ブロック関係の除外は維持。
 - 重複通知対策：お知らせは`source_key=group-mention:<message_id>:<recipient_id>`でupsertし、Pushは`group_mention_push_events`のメッセージID＋受信者ID一意制約で一度だけclaimする。並行した同一イベント処理では片方のみが送信権を取得する。全購読先で送信失敗した場合はclaimを削除して再試行可能にする。既に成功した端末への再送は行わない。
-- `username-auth`に管理者限定`admin_group_list`を追加。管理者step-up JWTを検証し、グループ・メンバー数・オーナー名を読み取り専用で返す。グループの変更・削除操作は実装していない。
 - 管理者ページを「アカウント・グループ一覧」に変更し、タブ切替・検索・非同期応答の世代番号とアカウントID／step-up token照合を実装。検索表示はクライアント側で行い、一覧取得を連打しても古い応答で新しい表示を上書きしない。
 - ガイドのメンション説明を更新。APP_VERSION、app-status、Service Workerキャッシュ名、CSPインラインスクリプトハッシュを同期。
 - 静的確認：送信者除外条件が残っていないこと、通知一意キーが維持されていること、管理者APIにstep-up検証があること、一覧HTMLのID参照・イベント登録を確認。
@@ -186,7 +181,6 @@
 - パスワード再設定時はPBKDF2-SHA256でハッシュ化し、全refresh sessionを失効させる。既に発行済みのaccess JWTは最長15分有効なため、即時失効ではない。
 - アカウント停止時はログイン・refreshを拒否し、refresh sessionも失効させる。既存access JWTは最長15分有効。管理者アカウントと自分自身は停止できない。
 - 管理操作は `admin_audit_logs` に記録し、パスワードやトークンは記録しない。
-- アカウント削除はv1.12.0で実装。実行前に管理者再認証・対象ユーザー名確認を行い、関連データの削除とグループオーナー移譲をDBトランザクションで実施する。既存DBでは専用SQL migrationとEdge Function再Deployが必要。
 - Edge Functionの更新後はDashboardで `username-auth` を再Deployする。Verify JWTは従来どおりOFF（関数内でJWT検証）。JWT Signing KeysのRotateや削除は不要。
 
 
@@ -217,8 +211,6 @@
 - ダッシュボードの「今日の目標」カードはクリック／Enter／Spaceで設定ページへ移動し、「学習目標」カードまでスクロールする。
 - フレンド申請の受信・送信カードには表示名、ユーザーID、ユーザーID末尾を併記し、プロフィール取得に失敗した場合も申請者ID末尾で区別できる。
 - 新規プロフィールの `share_stats` 初期値はオン。既存プロフィールの値は変更しない。既存ユーザーのオフ設定を本人の意思として保護するため。
-- `supabase/group_share_controls_migration.sql` は `group_members.share_stats_override` を追加する。NULLは本人設定、TRUE/FALSEは当該グループ内のみのオーナー強制設定。
-- 同SQLは `set_group_member_share_override` RPCを追加し、DB側でグループオーナー権限と対象メンバー所属を検証する。フロントエンドの表示制御だけに依存しない。
 - `get_group_ranking` はグループ内の有効共有設定（override優先、NULLならprofiles.share_stats）を参照する。フレンド共有にはグループの上書き設定を適用しない。
 - 強制オンにしたメンバーは本人の端末で「設定」→「学習時間を共有用に同期」を実行するとランキングに反映される。プロフィール共有がオフでもグループ内強制オンがある場合は同期を許可する。共有設定をオフにしても、強制オン中の共有集計は削除しない。
 - 新しいSQL移行をSupabase SQL Editorで一度実行する必要がある。Edge Functionの変更はないため再Deploy不要。
@@ -316,7 +308,6 @@
 - ダッシュボードの「今週の学習時間」数値・棒グラフを削除し、週別・日別の時刻帯グラフを持つ学習カレンダーに統合。週は月曜始まり、日別は24時間横軸。教科ごとに決定的な色を割り当て、帯のtitle属性で学習メモを確認できる。
 - 塾の時間帯もダッシュボードの帯グラフに表示。塾設定の曜日表示・保存順、月別カレンダー、年別ヒートマップを月曜始まりに統一。
 - 塾の個別設定保存時は、曜日フォームの現在値を先に保存してから例外日を保存する。例外保存後に曜日フォームを再描画しないため、入力中の時間・チェック状態が消えない。
-- `study_daily_stats.time_ranges` のJSON要素に `note` と `corrected` を含める。共有タイムラインでは教科色を使い、ホバーで学習メモを表示する。フレンド共有はプロフィールの `share_stats=true` のとき、学習時間帯と学習内容メモも含めて共有する。グループオーナーによる共有強制設定だけで有効になった場合は、従来どおり集計値のみ共有し、タイムライン・メモは共有しない。教材名・ページ範囲は共有しない。
 - ナビゲーションから「ヒント」を削除し、設定画面上部の「ガイド・報告を開く」から同画面へ移動する。画面中は設定ナビをアクティブ表示する。ガイド内の古いタブ名・共有説明を更新。
 - 「テスト対策」と「宿題・学習管理」の画面を「テスト・タスク管理」に統合。既存のテスト・タスク機能とIDは維持し、遷移先のみ統合。
 - テストごとの毎日Push通知は `test_push_reminders` にユーザー単位で保存し、毎日08:00 JSTに `push-notifications` Edge Functionから配信する。テスト当日も通知対象。 `test_push_reminder_events` の複合主キーで同日の重複配信を防止する。お知らせテーブルには挿入しない。
@@ -331,12 +322,10 @@
 - 学習分析の秒数集計で、秒数・分数が数値文字列または別名フィールドで保存されている記録も数値として扱う。日付は `date` / `study_date` / 開始時刻から正規化し、日別・週別・連続記録・分析一覧・累計の集計に共通適用する。
 - 管理者の「直近30日の訪問推移」は、棒グラフのホバー情報に日付・訪問者数・APIが返す場合は訪問回数・登録ユーザー・新規訪問者・再訪問者を表示する。
 - グループ詳細の招待情報にフレンド選択欄を追加。承認済みフレンドのみ選択可能で、`create_group_invite` RPCがメンバー権限・フレンド関係・ブロック状態・重複招待をサーバー側で検証する。招待先には `app_notices` とPushを送信する。
-- グループ退出は `request_group_exit` RPCによるオーナー承認制に変更。申請者は承認までメンバーのまま。オーナーが「お知らせ」から承認するとメンバー行を削除し、却下すると所属状態を維持する。結果は申請者のお知らせ・Pushへ通知する。
 - `group_action_requests` と `group_action_push_events` を追加。申請状態はサーバーでロックして一度だけ処理し、Pushイベントは複合主キーで重複送信を防ぐ。認証ユーザーの `group_members` 直接DELETE権限を取り消し、承認RPC以外からの退出を禁止する。
 - Supabase SQL Editorで `supabase/group_invitation_exit_approval_migration.sql` を一度実行する。
 - `supabase/functions/push-notifications/index.ts` を最新版へ全置換して再Deployする。Verify JWTはOFFのまま。既存のVAPID Secretsを再利用し、新規Secretは不要。
 - `APP_VERSION` / `app-status.json` / Service Workerキャッシュを1.8.0へ更新。
-- 要実機確認：学習記録の複数形式集計、フレンドへの招待通知・承認／辞退、退出申請・オーナー承認／却下、同一申請の二重処理防止、Push購読なしでもお知らせが残ること。SQL・Edge Functionの実環境適用は未実施。
 - 追加確認：分析画面を開くたびに保存済みデータを再読込し、日付の `YYYY-MM-DD` / `YYYY/MM/DD`、秒数・分数の数値文字列も集計対象にする。ダッシュボード・日別集計・週別集計・連続記録にも同じ正規化関数を適用する。
 - 管理者訪問グラフは棒だけでなく日別カラム全体にホバー領域を設け、日付・訪問者数・応答に含まれる追加指標をカスタムツールチップで表示する。ガイド・報告の機能一覧とFAQに直接招待・退出承認の説明を追加。
 - 学習分析ゼロ表示の原因候補を根本修正：旧 `load()` は `version===2` に加えて `materials` / `tasks` / `subjects` がすべて配列であることを必須とし、どれか一つ欠けるだけで全データを `defaults()` に置き換えていた。記録配列が存在するデータはバージョン差や他配列欠落があっても記録を保持し、欠落した他項目のみ既定値で補完する。記録配列内の不正なnull要素は除外する。
@@ -505,7 +494,6 @@
 - 複数タブで同時に認証トークンを更新した際、古いタブが新しいrefresh tokenを消す競合を修正。別アカウントのセッションを誤って上書き・削除しないよう変更。
 - ブロック中でも`get_public_profile`・`get_friend_request_profiles`・`get_visible_user_presence`がプロフィール情報やオンライン状態を返す経路を修正。グループメンバー一覧でもブロック相手の共有状態は表示しない。
 - `profiles_read_self_or_friend`の内側サブクエリで`id`が`friend_requests.id`に解決され得る曖昧参照を`profiles.id`へ修正。
-- `group_members_leave_self`でオーナー自身が直接退出してグループを孤立させないよう制御。オーナーはグループ削除、メンバーは退出申請の導線を維持。
 - `friend_requests`のINSERT/UPDATE可能列を限定し、申請者・宛先・作成日時の改変を拒否するトリガー関数の直接EXECUTE権限を除去。
 - `create_profile_for_app_user`と`sync_app_username_from_profile`はトリガーとして動作することを確認した上で、PUBLIC/anon/authenticatedの直接EXECUTE権限を除去。
 - 共有時間帯JSONをDB側でも許可リスト化。開始・終了時刻、教科、塾区分、補正フラグ、時間帯だけを保持し、`session_id`・メモ・任意フィールドを除去。既存5行を確認し、メモ0行・session_id 0行。
@@ -545,7 +533,6 @@
 
 ## 2026-12-18 v1.12.0 管理者アカウント削除・総合監査
 - `index.html`の管理者アカウント一覧に削除操作を追加。自分自身と他の管理者はUI上で削除対象にしない。Edge Functionでも再認証済み管理者・対象ID・対象の`is_admin`を再検証する。
-- 削除前に対象ユーザーが作成したグループをロックし、有効な残存メンバーのうち最も古く参加したユーザーへオーナーを移譲。移譲先がいないグループは`created_by`のON DELETE CASCADEで削除される。
 - `admin_reports`と`group_messages`は既存FKがON DELETE RESTRICTのためRPC内で先に削除。対象ユーザーの投稿が存在したグループIDをRPCから返し、Edge Functionが現所属・作成グループと合わせて`group-chat-images` Storageの画像を削除する。Storage削除失敗はアカウント削除自体を巻き戻さず、管理画面に警告表示。
 - `admin_audit_logs.target_user_id`をON DELETE SET NULLへ変更し、`target_username`を追加。`account_deleted`を監査アクションへ追加。削除操作の実行者・対象ユーザー名・日時は残し、削除対象ユーザー行へのFKは残さない。
 - `admin_delete_app_user(uuid,uuid)`は`SECURITY DEFINER`かつ`search_path=''`、実行権限はservice_roleのみ。PUBLIC/anon/authenticatedからEXECUTEを剥奪。Edge Functionは`requireAdminStepUp`で再認証を確認してからRPCを呼ぶ。
