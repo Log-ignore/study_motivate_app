@@ -24,7 +24,7 @@ begin
  if p_target_id is null or p_target_id=p_actor_id then raise exception '自分自身への権限変更はできません'; end if;
  select * into v_target from public.app_users where id=p_target_id for update;
  if not found then raise exception '対象アカウントが見つかりません'; end if;
- if v_target.is_disabled is true then raise exception '停止中のアカウントには権限を付与できません'; end if;
+ if v_target.is_disabled is true and p_action in ('grant','transfer') then raise exception '停止中のアカウントには権限を付与・譲渡できません'; end if;
  if p_action='grant' then
   if coalesce(v_target.is_admin,false) or v_target.admin_role is not null then raise exception '対象者は既に管理者です'; end if;
   update public.app_users set is_admin=true,admin_role='admin' where id=p_target_id;
