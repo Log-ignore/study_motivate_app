@@ -1,5 +1,5 @@
 {
-  "version": "1.12.29",
+  "version": "1.12.30",
   "maintenance": false,
   "message": "管理者プロフィール閲覧、認証セッション更新、リリース告知の安全性を改善しました。",
   "release_notes": [
@@ -8,7 +8,9 @@
     "refresh tokenの更新をDBトランザクションで原子化し、並行更新と途中失効を抑制",
     "プロフィール切替中に前のユーザー情報が残る表示競合を修正",
     "管理者プロフィールのUUID検証を標準形式に変更",
-    "自動リリース告知APIが公開中のバージョン情報と変更内容のみを登録するよう制限"
+    "自動リリース告知APIが公開中のバージョン情報と変更内容のみを登録するよう制限",
+    "自動リリース告知はrelease_notice_versionを明示した場合だけ実行"
   ],
-  "push_release_version": ""
+  "push_release_version": "",
+  "release_notice_version": ""
 }
