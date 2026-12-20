@@ -46,4 +46,54 @@ end;
 $fn$;
 revoke all on function public.get_admin_profile_data(uuid,uuid) from public,anon,authenticated;
 grant execute on function public.get_admin_profile_data(uuid,uuid) to service_role;
+
+-- refresh tokenの失効と新規発行を同一トランザクションで行う。
+-- 途中のINSERT失敗時に旧セッションだけが失効する状態を防ぎ、
+-- 同じrefresh tokenを使った並行更新は行ロックで一度だけ成功させる。
+create or replace function public.rotate_username_auth_session(p_old_token_hash text,p_new_token_hash text)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $fn$
+declare
+ v_session_id uuid;
+ v_user_id uuid;
+ v_is_disabled boolean;
+begin
+ if p_old_token_hash !~ '^[0-9a-f]{64} or p_new_token_hash !~ '^[0-9a-f]{64} or p_old_token_hash=p_new_token_hash then
+  raise exception 'refresh token hash is invalid';
+ end if;
+
+ select s.id,s.user_id,u.is_disabled
+ into v_session_id,v_user_id,v_is_disabled
+ from public.auth_sessions s
+ join public.app_users u on u.id=s.user_id
+ where s.refresh_token_hash=p_old_token_hash
+   and s.revoked_at is null
+   and s.expires_at>now()
+ for update of s;
+
+ if not found then return false; end if;
+
+ if v_is_disabled then
+  update public.auth_sessions set revoked_at=now()
+  where id=v_session_id and revoked_at is null;
+  return false;
+ end if;
+
+ update public.auth_sessions set revoked_at=now()
+ where id=v_session_id and revoked_at is null;
+ if not found then return false; end if;
+
+ insert into public.auth_sessions(user_id,refresh_token_hash,expires_at)
+ values(v_user_id,p_new_token_hash,now()+interval '30 days');
+
+ return true;
+end;
+$fn$;
+
+revoke all on function public.rotate_username_auth_session(text,text) from public,anon,authenticated;
+grant execute on function public.rotate_username_auth_session(text,text) to service_role;
+
 commit;
