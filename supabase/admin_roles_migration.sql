@@ -11,7 +11,7 @@ begin
  end if;
 end $$;
 alter table public.app_users drop constraint if exists app_users_admin_role_check;
-alter table public.app_users add constraint app_users_admin_role_check check ((is_admin is true and admin_role in ('owner','admin')) or (coalesce(is_admin,false) is false and admin_role is null));
+alter table public.app_users add constraint app_users_admin_role_check check ((is_admin is true and admin_role is not null and admin_role in ('owner','admin')) or (coalesce(is_admin,false) is false and admin_role is null));
 create unique index if not exists app_users_single_admin_owner_idx on public.app_users ((admin_role)) where admin_role='owner';
 create or replace function public.manage_admin_role(p_actor_id uuid,p_target_id uuid,p_action text)
 returns jsonb language plpgsql security definer set search_path=''
