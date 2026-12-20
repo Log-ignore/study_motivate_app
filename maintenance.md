@@ -6,7 +6,7 @@
 - refresh token更新時の旧セッション失効と新セッション登録を、DBトランザクション内の行ロック付きRPCに変更。同時更新では一方のみ成功し、新セッション登録失敗時は旧セッションの失効もロールバックされる。
 - 新しいアクセストークンの署名をDB更新前に完了し、署名失敗によって旧refresh tokenだけが失効する経路を回避。
 - 管理者プロフィール閲覧の管理者Step-up認証とservice_role専用SQL関数も維持。SQL migrationは同じファイルに統合。
-- Supabase SQL Editorで「supabase/admin_profile_view_migration.sql」を実行し、username-auth Edge Functionを再Deployする必要があります。
+- 先にSupabase SQL Editorで「supabase/admin_profile_view_migration.sql」を実行し、SQLの成功を確認してからusername-auth Edge Functionを再Deployする。
 - フロント側の同一タブPromise共有・ブラウザ間Web Locks・保存済み新セッションの採用処理は維持。セッション更新の競合とDB更新途中の失効を抑制。
 
 ## v1.12.26 管理者プロフィール閲覧・セキュリティ確認（2026-12-20）
