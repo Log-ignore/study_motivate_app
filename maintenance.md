@@ -824,3 +824,12 @@
 - app.js/index.html埋め込みの一致、CSPハッシュ、APP_VERSION、Service Worker、app-status.jsonを1.12.57へ同期。自動お知らせを追加、Push通知は無効。
 - 設定タブの「ガイド・報告」説明を確認。今回の変更対象説明はなく、文言変更なし。
 - 未確認：実ブラウザでのPC/モバイル表示・実データでのピクセル一致。
+
+
+## 2026-12-22 — v1.12.58 グループ共有ホワイトボード容量拡大
+- DB側の`group_whiteboards_board_data_check1`が500,000バイトを上限としており、既存RPCの2MiB制限と不一致だった点を修正するSQLを追加。
+- 上限を2,097,152バイト（2MiB）へ統一。既存のRPC内上限2MiB、メモ500件・ストローク3,000件・各ストローク5,000点の個別上限は維持。
+- 新規SQL：`supabase/group_whiteboard_capacity_migration.sql`。Supabase SQL Editorでユーザーによる実行が必要。DB変更はまだ未適用。
+- 既存のホワイトボードデータ、同期・マージ処理、個人用ボードのローカル保存処理は変更しない。
+- app.js/index.html埋め込みの一致、CSPハッシュ、APP_VERSION、Service Worker、app-status.jsonを1.12.58へ同期。自動お知らせを追加し、Push通知は無効。
+- 設定タブの「ヒント・報告」を確認。今回の容量制限に関する説明変更は不要。
