@@ -1,7 +1,7 @@
 -- Study Motivate ホワイトボード容量再設定（個人512KiB / 共有8MiB）
 -- 共有ボードの既存データは変更・削除しません。
 -- マージ関数・トリガー・RPCを同時に定義し、二重マージを防ぎます。
-BEGIN;
+
 ALTER TABLE public.group_whiteboards DROP CONSTRAINT IF EXISTS group_whiteboards_board_data_check1;
 ALTER TABLE public.group_whiteboards ADD CONSTRAINT group_whiteboards_board_data_check1
  CHECK(jsonb_typeof(board_data)='object' AND pg_column_size(board_data)<=8388608);
@@ -74,4 +74,3 @@ GRANT EXECUTE ON FUNCTION public.merge_whiteboard_jsonb(jsonb,jsonb) TO authenti
 GRANT EXECUTE ON FUNCTION public.merge_group_whiteboard(uuid,jsonb,uuid) TO authenticated;
 COMMIT;
 
-COMMIT;
