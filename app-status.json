@@ -1,10 +1,10 @@
 {
-  "version": "1.12.56",
+  "version": "1.12.57",
   "maintenance": false,
   "message": "",
   "release_notes": [
-    "プロフィールの学習カレンダーの目盛り位置を修正し、月別の日ごとの学習時間表示を追加"
+    "プロフィールの週別学習カレンダーで、左側の時刻目盛りを実際の時間グリッドの各位置に固定し、目盛りとマス目のずれを修正"
   ],
   "push_release_version": "",
-  "release_notice_version": "1.12.56"
+  "release_notice_version": "1.12.57"
 }
