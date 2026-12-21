@@ -51,7 +51,7 @@ begin
  left join (select (created_at at time zone 'Asia/Tokyo')::date reg_date,count(*)::bigint registrations from public.app_users where created_at >= ((t-29)::timestamp at time zone 'Asia/Tokyo') and created_at < ((t+1)::timestamp at time zone 'Asia/Tokyo') group by 1) r on r.reg_date=d.day::date;
  select coalesce(jsonb_agg(jsonb_build_object('hour',h.hour,'visitors',coalesce(v.visitors,0)) order by h.hour),'[]'::jsonb) into hours
  from generate_series(0,23) h(hour)
- left join (select extract(hour from first_seen_at at time zone 'Asia/Tokyo')::integer hour,count(distinct visitor_hash)::bigint visitors from public.site_visits where visit_date between t-29 and t group by 1) v on v.hour=h.hour;
+ left join (select extract(hour from (first_seen_at at time zone 'Asia/Tokyo'))::integer as hour_of_day,count(distinct visitor_hash)::bigint as visitors from public.site_visits where visit_date between t-29 and t group by 1) v on v.hour_of_day=h.hour;
  select coalesce(jsonb_agg(jsonb_build_object('label',b.label,'users',coalesce(c.users,0)) order by b.n),'[]'::jsonb) into engagement
  from (values(1,'1日'),(2,'2〜3日'),(3,'4〜7日'),(4,'8日以上')) b(n,label)
  left join (select case when days=1 then 1 when days between 2 and 3 then 2 when days between 4 and 7 then 3 else 4 end bucket,count(*)::bigint users from (select v.user_id,count(distinct v.visit_date)::integer days from public.site_visits v join public.app_users u on u.id=v.user_id and u.is_disabled=false where v.user_id is not null and v.visit_date between t-29 and t group by v.user_id) a group by 1) c on c.bucket=b.n;
