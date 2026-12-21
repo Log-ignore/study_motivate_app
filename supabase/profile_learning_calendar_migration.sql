@@ -3,6 +3,12 @@
 -- 既存の公開範囲・フレンド・グループ共有・ブロック判定を維持します。
 begin;
 
+alter table public.profiles add column if not exists goal_statement text not null default '';
+alter table public.profiles add column if not exists profile_comment text not null default '';
+alter table public.profiles drop constraint if exists profiles_goal_statement_length;
+alter table public.profiles add constraint profiles_goal_statement_length check (char_length(goal_statement) <= 180);
+alter table public.profiles drop constraint if exists profiles_profile_comment_length;
+alter table public.profiles add constraint profiles_profile_comment_length check (char_length(profile_comment) <= 240);
 alter table public.study_daily_stats
   add column if not exists time_ranges jsonb not null default '[]'::jsonb;
 
@@ -109,6 +115,8 @@ begin
     'user_id',v_profile.id,
     'username',v_profile.username,
     'display_name',v_profile.display_name,
+    'goal_statement',v_profile.goal_statement,
+    'profile_comment',v_profile.profile_comment,
     'share_stats',v_profile.share_stats,
     'stats_visible',v_stats_visible,
     'total_seconds',v_total,

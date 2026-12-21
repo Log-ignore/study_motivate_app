@@ -41,7 +41,7 @@ begin
    group by e.key
   ) x;
  end if;
- return jsonb_build_object('admin_view',true,'user_id',v_profile.id,'username',v_profile.username,'display_name',v_profile.display_name,'share_stats',v_profile.share_stats,'stats_visible',v_stats_visible,'total_seconds',v_total,'week_seconds',v_week,'daily_stats',v_daily,'subject_stats',v_subjects);
+ return jsonb_build_object('admin_view',true,'user_id',v_profile.id,'username',v_profile.username,'display_name',v_profile.display_name,'goal_statement',v_profile.goal_statement,'profile_comment',v_profile.profile_comment,'share_stats',v_profile.share_stats,'stats_visible',v_stats_visible,'total_seconds',v_total,'week_seconds',v_week,'daily_stats',v_daily,'subject_stats',v_subjects);
 end;
 $fn$;
 revoke all on function public.get_admin_profile_data(uuid,uuid) from public,anon,authenticated;

@@ -7,10 +7,14 @@ create table if not exists public.profiles (
   username text not null unique,
   display_name text not null default '',
   share_stats boolean not null default false,
+  goal_statement text not null default '',
+  profile_comment text not null default '',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint profiles_username_format check (username ~ '^[a-z0-9_]{3,20}$'),
-  constraint profiles_display_name_length check (char_length(display_name) <= 40)
+  constraint profiles_display_name_length check (char_length(display_name) <= 40),
+  constraint profiles_goal_statement_length check (char_length(goal_statement) <= 180),
+  constraint profiles_profile_comment_length check (char_length(profile_comment) <= 240)
 );
 
 create table if not exists public.friend_requests (
