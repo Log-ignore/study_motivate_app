@@ -1,10 +1,10 @@
 {
-  "version": "1.12.59",
+  "version": "1.12.60",
   "maintenance": false,
   "message": "",
   "release_notes": [
-    "共有ホワイトボードの同期タイムアウト対策（二重マージ解消・再試行間隔を調整、Supabaseで追加SQLの実行が必要）"
+    "個人用ホワイトボードの保存上限を512KiBに設定し、共有ホワイトボードを8MiBへ拡大。描画データを圧縮し、大容量端末キャッシュにIndexedDBを採用（Supabaseで追加SQLの実行が必要）"
   ],
   "push_release_version": "",
-  "release_notice_version": "1.12.59"
+  "release_notice_version": "1.12.60"
 }
