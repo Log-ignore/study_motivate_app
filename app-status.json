@@ -1,10 +1,10 @@
 {
-  "version": "1.12.54",
+  "version": "1.12.55",
   "maintenance": false,
   "message": "",
   "release_notes": [
-    "グループチャットの投稿者本人・グループオーナー・アプリ管理者に表示される削除ボタンを修正"
+    "グループチャットの投稿を左クリックすると、コピー・削除メニューを表示"
   ],
   "push_release_version": "",
-  "release_notice_version": "1.12.54"
+  "release_notice_version": "1.12.55"
 }
