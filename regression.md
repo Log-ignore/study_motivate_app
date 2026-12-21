@@ -146,3 +146,15 @@
 - [ ] Supabase SQL Editorで新migrationを実行。
 - [ ] GitHub ActionsのCSP・整合性検査とPagesデプロイ完了を確認。
 - [ ] 実端末で保存・再読み込み・複数端末同期を確認。
+
+
+## v1.12.60 ホワイトボード容量調整・描画圧縮
+- [x] 個人用保存上限512KiB。上限超過時は既存保存データを保持し、画面内変更を未保存として警告。
+- [x] 共有DB上限8MiB。CHECK制約とRPC双方の上限を同期するSQLを追加。
+- [x] 共有キャッシュをIndexedDBへ移行し、localStorage旧データを読み込み可能にする。
+- [x] IndexedDB失敗時はlocalStorageへフォールバックし、失敗を状態に反映。
+- [x] 新規描画点をRDP方式で間引き、端点と形状を維持。既存データは破壊的変換しない。
+- [x] 空白領域・方眼は保存しない既存仕様を維持。
+- [x] 保存読み込みの非同期化に伴う画面切替競合をロード連番で防止。
+- [ ] Supabase SQL Editorで8MiB容量SQLを実行。
+- [ ] IndexedDB/localStorage両経路とオフライン再読込を実端末で確認。
