@@ -1,10 +1,11 @@
 {
-  "version": "1.12.63",
+  "version": "1.12.64",
   "maintenance": false,
-  "message": "",
+  "message": "新しいバージョンが公開されています。作業中のデータを保存してから、画面の「更新」ボタンを押してください。ボタンが表示されない場合は、Ctrl + Shift + R（Macは ⌘ + Shift + R）でページを再読み込みしてください。",
   "release_notes": [
-    "グループの学習時間ランキングで発生する表示エラーを修正。集計期間の変更にも正常に対応。"
+    "更新案内に、キャッシュを無視して再読み込みするキーボード操作を追加。",
+    "ChromeではWindows・Linux・ChromeOSは Ctrl + Shift + R、Macは ⌘ + Shift + R に対応。"
   ],
   "push_release_version": "",
-  "release_notice_version": "1.12.63"
+  "release_notice_version": "1.12.64"
 }
