@@ -42,8 +42,9 @@ jobs:
             try { new Function(code); } catch (e) { throw new Error('インラインJavaScript #' + (i + 1) + ' の構文エラー: ' + e.message); }
             if (!csp.includes("'" + hashes[i] + "'")) throw new Error('CSPハッシュ不一致: script #' + (i + 1));
           }
-          const version = html.match(/const APP_VERSION=['"]([^'"]+)['"]/ )?.[1];
+          const version = html.match(/<meta\\s+name=[\"']app-version[\"']\\s+content=[\"']([^\"']+)[\"']/i)?.[1];
+          const appVersion = appJs.match(/const APP_VERSION=['\"]([^'\"]+)['\"]/ )?.[1];
           const swVersion = sw.match(/study-motivate-shell-v([0-9.]+)/)?.[1];
-          if (!version || version !== swVersion || version !== status.version) throw new Error('HTML・Service Worker・app-status.jsonのバージョンが不一致です');
+          if (!version || version !== appVersion || version !== swVersion || version !== status.version) throw new Error('HTML・Service Worker・app-status.jsonのバージョンが不一致です');
           console.log('CSP・JavaScript構文・バージョン整合性 OK: ' + version);
           NODE

@@ -3,7 +3,7 @@ const CACHE_NAME='study-motivate-shell-v1.12.46';
 const APP_VERSION=CACHE_NAME.slice('study-motivate-shell-v'.length);
 const APP_ROOT=new URL('./',self.registration.scope).href;
 function isAppShell(url){const u=new URL(url),root=new URL(APP_ROOT);return u.pathname===root.pathname||u.pathname===root.pathname+'index.html'}
-async function matchesAppVersion(response){try{const html=await response.clone().text(),match=html.match(/const APP_VERSION=['"]([^'"]+)['"]/);return !!match&&match[1]===APP_VERSION}catch(e){return false}}
+async function matchesAppVersion(response){try{const html=await response.clone().text(),match=html.match(/<meta\s+name=["']app-version["']\s+content=["']([^"']+)["']/i);return !!match&&match[1]===APP_VERSION}catch(e){return false}}
 self.addEventListener('install',event=>{event.waitUntil((async()=>{const response=await fetch(new Request(APP_ROOT,{cache:'reload'}));if(!response.ok)throw new Error('アプリ本体を取得できません');if(!await matchesAppVersion(response))throw new Error('HTMLとService Workerのバージョンが一致しません');const cache=await caches.open(CACHE_NAME);await cache.put(APP_ROOT,response.clone());try{await cache.add(new URL('./fa/favion_new.png',self.registration.scope).href)}catch(e){}})())});
 self.addEventListener('message',event=>{if(event.data?.type==='SKIP_WAITING')self.skipWaiting()});
 self.addEventListener('activate',event=>{event.waitUntil((async()=>{await self.clients.claim();for(const key of await caches.keys())if(key.startsWith('study-motivate-')&&key!==CACHE_NAME)await caches.delete(key)})())});
