@@ -21,6 +21,9 @@ DECLARE
 BEGIN
  IF COALESCE(x->>'schemaVersion','')<>'2' THEN RETURN jsonb_set(COALESCE(y,'{}'::jsonb),'{schemaVersion}','2'::jsonb,true); END IF;
  rr:=GREATEST(xr,yr);rt:=CASE WHEN xr>yr THEN xt WHEN yr>xr THEN yt ELSE GREATEST(xt,yt) END;
+ -- 送信データが既存配列を包含する通常編集は、全件展開・重複排除・ソートを省略。
+ IF jsonb_typeof(x->'notes')='array' AND jsonb_typeof(y->'notes')='array' AND jsonb_typeof(x->'strokes')='array' AND jsonb_typeof(y->'strokes')='array' AND (y->'notes') @> (x->'notes') AND (y->'strokes') @> (x->'strokes') THEN
+ RETURN jsonb_build_object('schemaVersion',2,'notes',y->'notes','strokes',y->'strokes','resetAt',rt,'resetUpdatedAt',rr,'space',CASE WHEN jsonb_typeof(y->'space')='object' THEN y->'space' WHEN jsonb_typeof(x->'space')='object' THEN x->'space' ELSE jsonb_build_object('width',0,'height',0) END); END IF;
  SELECT COALESCE(jsonb_agg(item ORDER BY item->>'id'),'[]'::jsonb) INTO nn FROM(
   SELECT DISTINCT ON(COALESCE(NULLIF(item->>'id',''),md5(item::text))) item FROM(
    SELECT value item FROM jsonb_array_elements(CASE WHEN jsonb_typeof(x->'notes')='array' THEN x->'notes' ELSE '[]'::jsonb END)
@@ -55,7 +58,7 @@ BEGIN
  IF p_updated_by IS DISTINCT FROM auth.uid() THEN RAISE EXCEPTION '更新者IDがログインユーザーと一致しません'; END IF;
  IF NOT public.is_group_member(auth.uid(),p_group_id) THEN RAISE EXCEPTION 'グループ参加者のみ共有ボードを編集できます'; END IF;
  IF p_board_data IS NULL OR jsonb_typeof(p_board_data)<>'object' THEN RAISE EXCEPTION '共有ボードのデータ形式が不正です'; END IF;
- IF pg_column_size(p_board_data)>8388608 THEN RAISE EXCEPTION '共有ホワイトボードのデータは2MiB以下にしてください'; END IF;
+ IF pg_column_size(p_board_data)>8388608 THEN RAISE EXCEPTION '共有ホワイトボードのデータは8MiB以下にしてください'; END IF;
  IF (SELECT count(*) FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p_board_data->'notes')='array' THEN p_board_data->'notes' ELSE '[]'::jsonb END))>500 THEN RAISE EXCEPTION 'メモは500件までです'; END IF;
  IF (SELECT count(*) FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p_board_data->'strokes')='array' THEN p_board_data->'strokes' ELSE '[]'::jsonb END))>3000 THEN RAISE EXCEPTION 'ストロークは3000件までです'; END IF;
  IF EXISTS(SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p_board_data->'strokes')='array' THEN p_board_data->'strokes' ELSE '[]'::jsonb END) st WHERE CASE WHEN jsonb_typeof(st.value->'points')='array' THEN jsonb_array_length(st.value->'points')>5000 ELSE false END) THEN RAISE EXCEPTION '1ストロークあたりの点は5000件までです'; END IF;

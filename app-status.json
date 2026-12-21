@@ -1,10 +1,10 @@
 {
-  "version": "1.12.61",
+  "version": "1.12.62",
   "maintenance": false,
   "message": "",
   "release_notes": [
-    "ログイン後の初期読み込みを並列化して待ち時間を短縮。フレンド・グループ一覧から停止・削除アカウントを除外し、チャットの反映間隔を短縮。"
+    "ログイン時の待機を短縮し、共有ホワイトボードは更新確認を軽量化。通常の保存時に不要な全件マージ処理を省略。"
   ],
   "push_release_version": "",
-  "release_notice_version": "1.12.61"
+  "release_notice_version": "1.12.62"
 }
