@@ -1,10 +1,10 @@
 {
-  "version": "1.12.58",
+  "version": "1.12.59",
   "maintenance": false,
   "message": "",
   "release_notes": [
-    "グループ共有ホワイトボードの保存容量上限を約488KiBから2MiBに拡大（Supabaseで追加SQLの実行が必要）"
+    "共有ホワイトボードの同期タイムアウト対策（二重マージ解消・再試行間隔を調整、Supabaseで追加SQLの実行が必要）"
   ],
   "push_release_version": "",
-  "release_notice_version": "1.12.58"
+  "release_notice_version": "1.12.59"
 }
