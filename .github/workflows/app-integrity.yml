@@ -38,6 +38,7 @@ jobs:
           if (inlineScripts.length !== 2) throw new Error('インラインJavaScriptの本数が想定外です: ' + inlineScripts.length);
           
           try { new Function(appJs); } catch (e) { throw new Error('app.jsの構文エラー: ' + e.message); }
+          try { new Function(sw); } catch (e) { throw new Error('sw.jsの構文エラー: ' + e.message); }
           const hashes = inlineScripts.map(code => 'sha256-' + createHash('sha256').update(code, 'utf8').digest('base64'));
           for (const [i, code] of inlineScripts.entries()) {
             try { new Function(code); } catch (e) { throw new Error('インラインJavaScript #' + (i + 1) + ' の構文エラー: ' + e.message); }
