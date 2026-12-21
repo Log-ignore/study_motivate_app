@@ -1,10 +1,10 @@
 {
-  "version": "1.12.53",
+  "version": "1.12.54",
   "maintenance": false,
   "message": "",
   "release_notes": [
-    "グループチャットの投稿を投稿者・グループオーナー・管理者が削除できるように変更"
+    "グループチャットの投稿者本人・グループオーナー・アプリ管理者に表示される削除ボタンを修正"
   ],
   "push_release_version": "",
-  "release_notice_version": "1.12.53"
+  "release_notice_version": "1.12.54"
 }
