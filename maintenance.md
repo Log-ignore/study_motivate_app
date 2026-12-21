@@ -854,3 +854,12 @@
 - メモ500件、線3000本、1本5000点の既存上限とグループ参加認証は維持。
 - 設定タブの「ヒント・報告」にホワイトボード容量の古い数値説明は見当たらず、変更なし。
 - app.js/埋め込み同期、CSPハッシュ、JavaScript構文を検査。Supabase SQL適用と実端末同期は別途確認が必要。
+
+
+## v1.12.61 ログイン高速化・停止アカウント表示除外
+- ログイン後のプロフィール取得を完了条件とし、通知状態・フレンド・グループ・管理者状態の読み込みをバックグラウンドで並列開始。ログイン成功表示を遅らせない。
+- フレンド表示は `get_active_social_profiles(uuid[])` を使用し、`app_users.is_disabled=false` かつ関係が存在するアカウントのみ返す。
+- `get_group_member_profiles(uuid)` は `app_users` と内部結合し、停止・削除済みアカウントを返さない。画面側でもメンバー数とランキングを同じ有効ID集合で絞る。
+- `loadGroups` はグループ単位の処理を並列化。`groupsLoadSeq` / `socialLoadSeq` でログアウト・再読み込み後の古い応答を破棄。
+- グループチャット定期取得を1.5秒に変更。`groupChatPending` による同一グループの重複通信抑止を維持。
+- Supabase SQLは `supabase/active_account_visibility_migration.sql`。アプリのGitHub更新とは別に手動実行が必要。

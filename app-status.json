@@ -1,10 +1,10 @@
 {
-  "version": "1.12.60",
+  "version": "1.12.61",
   "maintenance": false,
   "message": "",
   "release_notes": [
-    "個人用ホワイトボードの保存上限を512KiBに設定し、共有ホワイトボードを8MiBへ拡大。描画データを圧縮し、大容量端末キャッシュにIndexedDBを採用（Supabaseで追加SQLの実行が必要）"
+    "ログイン後の初期読み込みを並列化して待ち時間を短縮。フレンド・グループ一覧から停止・削除アカウントを除外し、チャットの反映間隔を短縮。"
   ],
   "push_release_version": "",
-  "release_notice_version": "1.12.60"
+  "release_notice_version": "1.12.61"
 }
