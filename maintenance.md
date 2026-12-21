@@ -715,3 +715,10 @@
 - プロフィール目標・コメントの表示対象と、学習時間共有設定から独立して表示される点をプライバシーポリシーに明記。古い「ヒント・報告」表記を「ガイド・報告」へ更新。
 - CSP hash、APP_VERSION、Service Worker cache、app-status.jsonを1.12.39に統一。自動告知・Push告知は無効。
 - 静的確認：インラインJavaScript構文、CSP hash、バージョン整合、変更箇所の参照を確認。実ブラウザでの初期化時間とPageSpeed実測は未実施。
+
+
+## 2026-12-21 — v1.12.40 プロフィール入力の未保存保護
+- profileGoal/profileCommentのinputイベントをprofileSettingsDirtyへ接続し、既存のアップデート安全確認・アカウント切替保護に含めた。
+- profile追加カラム未適用による保存失敗は、必要なmigrationファイル名を表示する。プロフィール読込は新旧カラム両対応のfallbackを維持。
+- CSPハッシュ・APP_VERSION・SW cache・app-status.jsonを1.12.40に同期。自動告知なし。
+- 静的検査：JavaScript構文、CSP hash、dirty flagの参照を確認。実ブラウザ操作は未確認。
