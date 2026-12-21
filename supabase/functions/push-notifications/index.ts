@@ -99,6 +99,28 @@ if(planFailed){const {error:releaseError}=await db.from("test_push_reminder_even
 if(expired.length){const {error}=await db.from("push_subscriptions").delete().in("endpoint",expired);if(error)console.error("expired test reminder cleanup",error)}
 return out({ok:true,scheduled:(plans||[]).length,sent,failed,skipped,removed:expired.length},failed?503:200);
 }
+if(b.action==="admin_report_event"){
+const actor=await verifyUser(req),reportId=String(b.report_id||"");
+if(!/^[0-9a-f-]{36}$/i.test(reportId))return bad("報告IDが不正です。");
+const {data:report,error:reportError}=await db.from("admin_reports").select("id,reporter_id,reporter_username,subject,status").eq("id",reportId).maybeSingle();
+if(reportError)throw reportError;
+if(!report||report.reporter_id!==actor.id)return bad("この報告の通知を送信する権限がありません。",403);
+if(report.status!=="open")return bad("対応済みの報告には通知を送信できません。",409);
+const {data:admins,error:adminsError}=await db.from("app_users").select("id").eq("is_admin",true).eq("is_disabled",false);
+if(adminsError)throw adminsError;
+const adminIds=[...new Set((admins||[]).map((x:any)=>x.id).filter(Boolean))];
+if(!adminIds.length)return out({ok:true,sent:0,admins:0});
+const {data:subscriptions,error:subscriptionError}=await db.from("push_subscriptions").select("endpoint,subscription").in("user_id",adminIds);
+if(subscriptionError)throw subscriptionError;
+if(!subscriptions?.length)return out({ok:true,sent:0,admins:adminIds.length});
+if(!VAPID_PUBLIC_KEY||!VAPID_PRIVATE_KEY)return bad("VAPID鍵が未設定です。",503);
+webpush.setVapidDetails(VAPID_SUBJECT,VAPID_PUBLIC_KEY,VAPID_PRIVATE_KEY);
+const title="新しい管理者報告",body=String(report.reporter_username||"ユーザー")+"さんから報告が届きました。\n"+String(report.subject||"（件名なし）").slice(0,100),payload=JSON.stringify({title,body,url:"./",tag:"study-motivate-admin-report-"+reportId});
+let sent=0,failed=0,expired:string[]=[];
+for(const row of subscriptions){try{await webpush.sendNotification(row.subscription,payload);sent++}catch(e:any){failed++;if(e?.statusCode===404||e?.statusCode===410)expired.push(row.endpoint);console.error("admin report push failed",{status_code:Number(e?.statusCode)||null})}}
+if(expired.length){const {error:cleanupError}=await db.from("push_subscriptions").delete().in("endpoint",[...new Set(expired)]);if(cleanupError)console.error("expired admin report subscription cleanup",cleanupError)}
+return out({ok:true,sent,failed,admins:adminIds.length},failed&&sent===0?503:200);
+}
 if(b.action==="group_mention_event"){
 const actor=await verifyUser(req),groupId=String(b.group_id||""),messageId=String(b.message_id||"");
 if(!/^[0-9a-f-]{36}$/i.test(groupId)||!/^[0-9a-f-]{36}$/i.test(messageId))return bad("メンション通知の指定が不正です。");
