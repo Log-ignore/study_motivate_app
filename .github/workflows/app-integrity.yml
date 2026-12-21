@@ -34,11 +34,12 @@ jobs:
           const status = JSON.parse(readFileSync('app-status.json', 'utf8'));
           const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].map(x => x[1]);
           const csp = html.match(/Content-Security-Policy" content="([^"]+)/)?.[1] || '';
-          if (scripts.length !== 1) throw new Error('インラインJavaScriptの本数が想定外です: ' + scripts.length);
+          const inlineScripts = scripts.filter(code => code.trim().length > 0);
+          if (inlineScripts.length !== 1) throw new Error('インラインJavaScriptの本数が想定外です: ' + inlineScripts.length);
           if (!/<script src=["']\.\/app\.js["']><\/script>/.test(html)) throw new Error('app.jsの読み込みタグがありません');
           try { new Function(appJs); } catch (e) { throw new Error('app.jsの構文エラー: ' + e.message); }
-          const hashes = scripts.map(code => 'sha256-' + createHash('sha256').update(code, 'utf8').digest('base64'));
-          for (const [i, code] of scripts.entries()) {
+          const hashes = inlineScripts.map(code => 'sha256-' + createHash('sha256').update(code, 'utf8').digest('base64'));
+          for (const [i, code] of inlineScripts.entries()) {
             try { new Function(code); } catch (e) { throw new Error('インラインJavaScript #' + (i + 1) + ' の構文エラー: ' + e.message); }
             if (!csp.includes("'" + hashes[i] + "'")) throw new Error('CSPハッシュ不一致: script #' + (i + 1));
           }

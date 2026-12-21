@@ -1,3 +1,7 @@
+## v1.12.47
+- Service WorkerがHTMLとapp.jsをセットで取得・バージョン検証・キャッシュするよう修正。
+- GitHub ActionsのCSP検査が外部scriptタグを誤認する問題を修正。
+
 ## v1.12.46
 - メインJavaScriptを `index.html` から `app.js` に分離し、同一オリジンの外部スクリプトとして読み込む構成へ変更。
 - 既存処理をそのまま移動。機能削除・Supabase変更なし。
