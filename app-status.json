@@ -1,10 +1,10 @@
 {
-  "version": "1.12.62",
+  "version": "1.12.63",
   "maintenance": false,
   "message": "",
   "release_notes": [
-    "ログイン時の待機を短縮し、共有ホワイトボードは更新確認を軽量化。通常の保存時に不要な全件マージ処理を省略。"
+    "グループの学習時間ランキングで発生する表示エラーを修正。集計期間の変更にも正常に対応。"
   ],
   "push_release_version": "",
-  "release_notice_version": "1.12.62"
+  "release_notice_version": "1.12.63"
 }

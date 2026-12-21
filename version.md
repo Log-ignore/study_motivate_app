@@ -682,3 +682,10 @@
 - 共有ボード8MiB制限、メモ500件・ストローク3000本・各ストローク5000点、認証・グループ参加検証、未同期データ保持は維持。
 - Supabase SQL Editorで `supabase/group_whiteboard_capacity_8mib_migration.sql` を再実行。既存データは削除しない。
 - 自動更新お知らせを追加。Push通知は送信しない。
+
+
+## v1.12.63 グループ学習時間ランキング修正（2026-12-22）
+- `renderGroupRanking()` 内で `const` 宣言したランキング配列 `rows` に再代入していたため、グループ詳細のランキング初期表示と集計期間変更時に `Assignment to constant variable` が発生していた問題を修正。`let` に変更し、メンバー公開範囲による絞り込み・並べ替えを正常化。
+- アプリ全体の `const` 宣言後の単純な再代入パターンを機械走査し、同種の追加候補がないことを確認。
+- app.jsとindex.html埋め込み一致、CSP実ハッシュ一致、JavaScript構文、Service Worker構文を確認。
+- 自動更新お知らせを追加。プッシュ通知は送信しない。
