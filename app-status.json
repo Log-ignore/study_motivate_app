@@ -1,10 +1,10 @@
 {
-  "version": "1.12.55",
+  "version": "1.12.56",
   "maintenance": false,
   "message": "",
   "release_notes": [
-    "グループチャットの投稿を左クリックすると、コピー・削除メニューを表示"
+    "プロフィールの学習カレンダーの目盛り位置を修正し、月別の日ごとの学習時間表示を追加"
   ],
   "push_release_version": "",
-  "release_notice_version": "1.12.55"
+  "release_notice_version": "1.12.56"
 }

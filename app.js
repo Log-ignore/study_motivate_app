@@ -1,4 +1,4 @@
-(()=>{'use strict';const APP_VERSION='1.12.55';
+(()=>{'use strict';const APP_VERSION='1.12.56';
 let deletingGroupMessages=new Set(),activeGroupId=null,activeProfileId=null,profileReturnPage='friends',groupPollTimer=null,groupTimerTick=null,groupTimerState=null,groupChatLoading=false,groupChatLoadSeq=0,groupChatPending=new Map(),groupProfileCache=new Map(),groupDetailLoadSeq=0,groupTimerLoadSeq=0,groupTimerLoading=false,adminStepUpToken=null,adminStepUpUntil=0,isAdminUser=false,isAdminOwner=false,selectedGroupImage=null,groupImageProcessSeq=0,groupImageProcessing=false,groupImageUrlCache=new Map(),presenceTimer=null,presenceBusy=false,updateReloadRequested=false,updateInProgress=false,pendingNetworkRequests=0,groupChatDraftGroupId=null,groupChatDraftPersisted=true,noticeView='updates';const KEY='studyMotivate.data.v2',OLD='studyMotivate.data.v1',SUPABASE_URL='https://yibfbtfmzhmfkdmnstoi.supabase.co',SUPABASE_KEY='sb_publishable_KNbMKwNW4MGcQAJHBIbkmw_2Mw6py14',SESSION_KEY='studyMotivate.username.session',AUTH_FUNCTION=SUPABASE_URL+'/functions/v1/username-auth';let onlineSession=null,onlineUser=null;try{const savedSession=localStorage.getItem(SESSION_KEY);if(savedSession)onlineSession=JSON.parse(savedSession)}catch(e){onlineSession=null}
 const defaults=()=>({version:2,records:[],materials:[],tasks:[],tests:[],journals:{},subjects:['全教科','数学','英語','国語','理科','社会','その他'],dailyGoal:60,weeklyGoal:10,bestStreak:0,settings:{}});let data=load(),timer={mode:'up',running:false,startAt:0,elapsed:0,target:25*60000,interval:null,segments:[],segmentStart:0,notified:[]},timerStateReady=!(onlineSession?.access_token&&!onlineUser?.id),timerStateRestoredKey='',timerStateWriteFailed=false,wbCacheWriteFailed=false,profileSettingsDirty=false;
 const $=id=>document.getElementById(id),uid=()=>crypto.randomUUID?crypto.randomUUID():'id-'+Date.now()+'-'+Math.random().toString(36).slice(2);function randomUuid(){if(crypto.randomUUID)return crypto.randomUUID();let b=new Uint8Array(16);if(crypto.getRandomValues)crypto.getRandomValues(b);else for(let i=0;i<16;i++)b[i]=Math.floor(Math.random()*256);b[6]=(b[6]&15)|64;b[8]=(b[8]&63)|128;let h=[...b].map(x=>x.toString(16).padStart(2,'0')).join('');return h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20)}
@@ -523,7 +523,7 @@ function renderPublicProfileCalendar(){
  legend.innerHTML=[...labels].map(subject=>'<span class="row" style="gap:5px;font-size:11px"><i style="width:9px;height:9px;border-radius:2px;background:'+subjectColor(subject)+'"></i>'+esc(subject)+'</span>').join('');
  if(publicCalendarMode==='week'){
   const start=monday(date(k)),days=Array.from({length:7},(_,i)=>{let d=new Date(start);d.setUTCDate(d.getUTCDate()+i);return key(d)});
-  content.innerHTML='<div class="dashboard-week-grid"><div class="dashboard-week-axis"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>'+days.map((day,i)=>{
+  content.innerHTML='<div class="dashboard-week-grid public-week-grid"><div class="dashboard-week-axis"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>'+days.map((day,i)=>{
    let bands=[];
    for(const session of publicSessionsForDay(day))for(const q of session.timeRanges){
     const a=new Date(q.startAt||q.start_at).getTime(),b=new Date(q.endAt||q.end_at).getTime(),base=new Date(day+'T00:00:00+09:00').getTime(),top=Math.max(0,(a-base)/86400000*100),height=Math.max(.25,(b-a)/86400000*100),subjects=session.subjects.length?session.subjects:['全教科'];
@@ -531,20 +531,28 @@ function renderPublicProfileCalendar(){
    }
    return '<div class="dashboard-day-column"><div class="dashboard-day-heading">'+['月','火','水','木','金','土','日'][i]+'<small>'+day.slice(5)+'</small></div><div class="dashboard-day-track">'+bands.join('')+'</div><div class="note">'+fmtMin(publicDaySeconds(day)/60)+'</div></div>';
   }).join('')+'</div>';
- }else{
+ }else if(publicCalendarMode==='day'){
   let bands=[];
   for(const session of publicSessionsForDay(k))for(const q of session.timeRanges){
    const a=new Date(q.startAt||q.start_at).getTime(),b=new Date(q.endAt||q.end_at).getTime(),base=new Date(k+'T00:00:00+09:00').getTime(),left=Math.max(0,(a-base)/86400000*100),width=Math.max(.15,(b-a)/86400000*100),subjects=session.subjects.length?session.subjects:['全教科'];
    subjects.forEach((subject,j)=>bands.push('<div class="calendar-band horizontal-band" style="left:'+left+'%;width:'+width+'%;top:'+(j*100/subjects.length)+'%;height:'+(100/subjects.length)+'%;background:'+subjectColor(subject)+';opacity:'+(session.kind==='juku'?'.22':'.9')+'" title="'+esc(k+' '+new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(a))+'〜'+new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(b))+' '+subject+(session.corrected?'（修正）':''))+'"></div>'));
   }
   content.innerHTML='<div class="dashboard-day-track dashboard-single-day">'+bands.join('')+'</div><div class="calendar-axis"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div><div class="note" style="margin-top:8px">'+k+' · '+fmtMin(publicDaySeconds(k)/60)+' · '+publicSessionsForDay(k).length+'件の学習セッション</div>';
+ }else{
+  const [yy,mm]=k.split('-').map(Number),first=new Date(Date.UTC(yy,mm-1,1)),offset=(first.getUTCDay()+6)%7,last=new Date(Date.UTC(yy,mm,0)).getUTCDate(),count=Math.ceil((offset+last)/7)*7;
+  const days=Array.from({length:count},(_,i)=>{const n=i-offset+1;if(n<1||n>last)return null;return key(new Date(Date.UTC(yy,mm-1,n)))});
+  const monthTotal=days.reduce((sum,day)=>sum+(day?publicDaySeconds(day):0),0);
+  content.innerHTML='<div class="public-month-grid"><div class="public-month-weekday">月</div><div class="public-month-weekday">火</div><div class="public-month-weekday">水</div><div class="public-month-weekday">木</div><div class="public-month-weekday">金</div><div class="public-month-weekday">土</div><div class="public-month-weekday">日</div>'+days.map(day=>day?'<div class="public-month-cell" title="'+day+'：'+fmtMin(publicDaySeconds(day)/60)+'"><b>'+Number(day.slice(8))+'</b><span>'+fmtMin(publicDaySeconds(day)/60)+'</span></div>':'<div class="public-month-cell outside" aria-hidden="true"></div>').join('')+'</div><div class="note public-month-summary">'+yy+'年'+mm+'月 合計：'+fmtMin(monthTotal/60)+'</div>';
  }
 }
-$('publicWeekMode').onclick=()=>{publicCalendarMode='week';$('publicWeekMode').classList.add('active');$('publicDayMode').classList.remove('active');renderPublicProfileCalendar()};
-$('publicDayMode').onclick=()=>{publicCalendarMode='day';$('publicDayMode').classList.add('active');$('publicWeekMode').classList.remove('active');renderPublicProfileCalendar()};
+function setPublicCalendarMode(mode){publicCalendarMode=mode;[['publicWeekMode','week'],['publicDayMode','day'],['publicMonthMode','month']].forEach(([id,value])=>$(id).classList.toggle('active',mode===value));renderPublicProfileCalendar()}
+$('publicWeekMode').onclick=()=>setPublicCalendarMode('week');
+$('publicDayMode').onclick=()=>setPublicCalendarMode('day');
+$('publicMonthMode').onclick=()=>setPublicCalendarMode('month');
 $('publicCalendarDate').onchange=renderPublicProfileCalendar;
-$('publicCalendarPrev').onclick=()=>{let d=date($('publicCalendarDate').value||today());d.setUTCDate(d.getUTCDate()+(publicCalendarMode==='week'?-7:-1));$('publicCalendarDate').value=key(d);renderPublicProfileCalendar()};
-$('publicCalendarNext').onclick=()=>{let d=date($('publicCalendarDate').value||today());d.setUTCDate(d.getUTCDate()+(publicCalendarMode==='week'?7:1));$('publicCalendarDate').value=key(d);renderPublicProfileCalendar()};
+$('publicCalendarPrev').onclick=()=>{let d=date($('publicCalendarDate').value||today());if(publicCalendarMode==='month'){d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()-1)}else d.setUTCDate(d.getUTCDate()+(publicCalendarMode==='week'?-7:-1));$('publicCalendarDate').value=key(d);renderPublicProfileCalendar()};
+$('publicCalendarNext').onclick=()=>{let d=date($('publicCalendarDate').value||today());if(publicCalendarMode==='month'){d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+1)}else d.setUTCDate(d.getUTCDate()+(publicCalendarMode==='week'?7:1));$('publicCalendarDate').value=key(d);renderPublicProfileCalendar()};
+
 async function renderPublicProfile(id){
  const requestSeq=++publicProfileLoadSeq,returnPage=profileReturnPage;
  $('profileBack').textContent=returnPage==='admin-accounts'?'← アカウント一覧へ戻る':'← 戻る';
