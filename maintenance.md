@@ -1,3 +1,7 @@
+## v1.12.48
+- アプリ本体をHTML内へ戻し、JavaScriptの別ファイル配信経路を撤回。
+- CSPハッシュとService Workerのバージョンを更新。
+
 ## v1.12.47
 - Service WorkerがHTMLとapp.jsをセットで取得・バージョン検証・キャッシュするよう修正。
 - GitHub ActionsのCSP検査が外部scriptタグを誤認する問題を修正。

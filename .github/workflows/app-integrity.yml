@@ -35,8 +35,8 @@ jobs:
           const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].map(x => x[1]);
           const csp = html.match(/Content-Security-Policy" content="([^"]+)/)?.[1] || '';
           const inlineScripts = scripts.filter(code => code.trim().length > 0);
-          if (inlineScripts.length !== 1) throw new Error('インラインJavaScriptの本数が想定外です: ' + inlineScripts.length);
-          if (!/<script src=["']\.\/app\.js["']><\/script>/.test(html)) throw new Error('app.jsの読み込みタグがありません');
+          if (inlineScripts.length !== 2) throw new Error('インラインJavaScriptの本数が想定外です: ' + inlineScripts.length);
+          
           try { new Function(appJs); } catch (e) { throw new Error('app.jsの構文エラー: ' + e.message); }
           const hashes = inlineScripts.map(code => 'sha256-' + createHash('sha256').update(code, 'utf8').digest('base64'));
           for (const [i, code] of inlineScripts.entries()) {
@@ -44,8 +44,9 @@ jobs:
             if (!csp.includes("'" + hashes[i] + "'")) throw new Error('CSPハッシュ不一致: script #' + (i + 1));
           }
           const version = html.match(/<meta\s+name=["']app-version["']\s+content=["']([^"']+)["']/i)?.[1];
-          const appVersion = appJs.match(/const APP_VERSION=['"]([^'"]+)['"]/)?.[1];
+          const appVersion = inlineScripts[1].match(/const APP_VERSION=['"]([^'"]+)['"]/)?.[1];
+          const externalAppVersion = appJs.match(/const APP_VERSION=['"]([^'"]+)['"]/)?.[1];
           const swVersion = sw.match(/study-motivate-shell-v([0-9.]+)/)?.[1];
-          if (!version || version !== appVersion || version !== swVersion || version !== status.version) throw new Error('HTML・JavaScript・Service Worker・app-status.jsonのバージョンが不一致です');
+          if (!version || version !== appVersion || version !== externalAppVersion || version !== swVersion || version !== status.version) throw new Error('HTML・JavaScript・Service Worker・app-status.jsonのバージョンが不一致です');
           console.log('CSP・JavaScript構文・バージョン整合性 OK: ' + version);
           NODE
