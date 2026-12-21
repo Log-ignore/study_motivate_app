@@ -722,3 +722,10 @@
 - profile追加カラム未適用による保存失敗は、必要なmigrationファイル名を表示する。プロフィール読込は新旧カラム両対応のfallbackを維持。
 - CSPハッシュ・APP_VERSION・SW cache・app-status.jsonを1.12.40に同期。自動告知なし。
 - 静的検査：JavaScript構文、CSP hash、dirty flagの参照を確認。実ブラウザ操作は未確認。
+
+
+## 2026-12-21 — v1.12.41 未使用処理・不要通信の削減
+- 参照箇所が定義以外に存在しないweekRecords()/weekSeconds()を削除。
+- loadSocial()内で結果を一切利用していなかった自分自身のstudy_daily_stats SELECTとmeTotal集計を削除。フレンド統計のSELECT、ランキングRPC、オンライン状態取得、リアクション等は変更なし。
+- 削除前後の参照確認と構文確認を実施。残りの未使用判定対象は初回表示時に未実行な遅延機能が中心であり、依存関係があるため一括削除しない。
+- APP_VERSION/CACHE_NAME/app-status.jsonを1.12.41へ同期。リリース通知なし。
