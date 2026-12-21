@@ -50,12 +50,12 @@ BEGIN
  IF p_updated_by IS DISTINCT FROM auth.uid() THEN RAISE EXCEPTION '更新者IDがログインユーザーと一致しません'; END IF;
  IF NOT public.is_group_member(auth.uid(),p_group_id) THEN RAISE EXCEPTION 'グループ参加者のみ共有ボードを編集できます'; END IF;
  IF p_board_data IS NULL OR jsonb_typeof(p_board_data)<>'object' THEN RAISE EXCEPTION '共有ボードのデータ形式が不正です'; END IF;
- IF pg_column_size(p_board_data)>2097152 THEN RAISE EXCEPTION '共有ホワイトボードのデータは2MiB以下にしてください'; END IF;
+ IF pg_column_size(p_board_data)>8388608 THEN RAISE EXCEPTION '共有ホワイトボードのデータは2MiB以下にしてください'; END IF;
  IF (SELECT count(*) FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p_board_data->'notes')='array' THEN p_board_data->'notes' ELSE '[]'::jsonb END))>500 THEN RAISE EXCEPTION 'メモは500件までです'; END IF;
  IF (SELECT count(*) FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p_board_data->'strokes')='array' THEN p_board_data->'strokes' ELSE '[]'::jsonb END))>3000 THEN RAISE EXCEPTION 'ストロークは3000件までです'; END IF;
  IF EXISTS(SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p_board_data->'strokes')='array' THEN p_board_data->'strokes' ELSE '[]'::jsonb END) st WHERE CASE WHEN jsonb_typeof(st.value->'points')='array' THEN jsonb_array_length(st.value->'points')>5000 ELSE false END) THEN RAISE EXCEPTION '1ストロークあたりの点は5000件までです'; END IF;
  INSERT INTO public.group_whiteboards(group_id,board_data,updated_by) VALUES(p_group_id,p_board_data,p_updated_by)
- ON CONFLICT(group_id) DO UPDATE SET board_data=public.merge_whiteboard_jsonb(public.group_whiteboards.board_data,EXCLUDED.board_data),updated_by=EXCLUDED.updated_by,updated_at=pg_catalog.now()
+ ON CONFLICT(group_id) DO UPDATE SET board_data=EXCLUDED.board_data,updated_by=EXCLUDED.updated_by,updated_at=pg_catalog.now()
  RETURNING * INTO saved;
  RETURN saved;
 END;
