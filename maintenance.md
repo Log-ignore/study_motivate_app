@@ -788,3 +788,7 @@
 - 塾の個別日付設定に編集・削除・一括リセットを追加。一括リセットはexceptionsのみを対象とし、曜日別設定・enabled/includeInStudyTimeを維持。
 - 管理者Step-up JWTの期限を300秒から1800秒へ変更。サーバーのJWT検証を有効期限の唯一の権威として維持し、フロントエンド期限判定も1800秒へ同期。
 - SQL変更なし。push-notificationsのみSupabase Dashboardから再Deployが必要。実Push・実DB・実ブラウザの動作確認は未実施。
+
+## v1.12.53
+- グループチャット投稿の削除機能を追加。投稿者本人・グループオーナー・アプリ管理者のみ削除可能。
+- Supabase SQL Editorで `supabase/group_chat_message_delete_migration.sql` の実行が必要。

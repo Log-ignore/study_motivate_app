@@ -594,3 +594,9 @@
 - グループメンション通知Edge Functionが使用する全テーブルについてservice_roleの必要最小限の権限を付与するSQLを追加。group_messages/group_membersだけでなくprofiles、study_groups、blocks、app_users、push_subscriptions、app_notices、group_mention_push_eventsを対象に整理。
 - 42501発生時の案内をv1_12_11_migration.sqlへ統一し、不足テーブル名とDBエラー本文の一部を応答に含める。Edge Functionログにもmessage/details/hintを記録。
 - Supabase SQL Editorで新migrationを実行後、push-notifications Edge Functionを再Deployする必要がある。実DB適用・Push配信は未確認。
+
+## v1.12.53 グループチャット投稿の削除機能（2026-12-21）
+- 投稿者本人、グループオーナー、アプリ管理者に限り投稿を削除可能に変更。
+- 削除は権限検証付きSupabase RPCで実行。一般メンバーによる他人の投稿削除はサーバー側でも拒否。
+- 添付画像の削除ポリシーを投稿者本人・該当グループのオーナー・アプリ管理者に限定。
+- Supabase SQL Editorで `supabase/group_chat_message_delete_migration.sql` の実行が必要。GitHubへの追加だけではDBに適用されません。

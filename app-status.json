@@ -1,10 +1,10 @@
 {
-  "version": "1.12.52",
+  "version": "1.12.53",
   "maintenance": false,
   "message": "",
   "release_notes": [
-    "更新後に時計・ログイン・タブ・ボタンが動作しなくなる不具合を修正"
+    "グループチャットの投稿を投稿者・グループオーナー・管理者が削除できるように変更"
   ],
   "push_release_version": "",
-  "release_notice_version": "1.12.52"
+  "release_notice_version": "1.12.53"
 }
