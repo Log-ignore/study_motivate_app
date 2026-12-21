@@ -37,8 +37,10 @@ begin
  from public.app_users u where u.is_disabled=false and (u.created_at at time zone 'Asia/Tokyo')::date between t-37 and t-7;
  select count(*) filter(where exists(select 1 from public.site_visits v where v.user_id=u.id and v.visit_date between (u.created_at at time zone 'Asia/Tokyo')::date+1 and (u.created_at at time zone 'Asia/Tokyo')::date+30)),count(*) into retained30,eligible30
  from public.app_users u where u.is_disabled=false and (u.created_at at time zone 'Asia/Tokyo')::date between t-60 and t-30;
- select count(distinct visitor_hash),count(distinct visitor_hash) filter(where user_id is not null),count(distinct visitor_hash) filter(where user_id is null),coalesce(sum(visit_count)::numeric/nullif(count(distinct visitor_hash),0),0)
- into visitors30,identified30,anonymous30,avgvisits from public.site_visits where visit_date between t-29 and t;
+ select count(*),count(*) filter(where has_user),count(*) filter(where not has_user),
+ coalesce((select sum(visit_count)::numeric from public.site_visits where visit_date between t-29 and t)/nullif(count(*),0),0)
+ into visitors30,identified30,anonymous30,avgvisits
+ from (select visitor_hash,bool_or(user_id is not null) has_user from public.site_visits where visit_date between t-29 and t group by visitor_hash) v;
  select visit_date,visitors into peakdate,peakvisitors from (select visit_date,count(distinct visitor_hash)::bigint visitors from public.site_visits where visit_date between t-29 and t group by visit_date order by visitors desc,visit_date desc limit 1) p;
  select coalesce(jsonb_agg(jsonb_build_object('date',d.day,'visitors',coalesce(v.visitors,0),'pageviews',coalesce(v.pageviews,0),'registered_visitors',coalesce(v.registered_visitors,0),'anonymous_visitors',coalesce(v.anonymous_visitors,0),'registrations',coalesce(r.registrations,0)) order by d.day),'[]'::jsonb) into daily
  from generate_series(t-29,t,interval '1 day') d(day)
