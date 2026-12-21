@@ -1,12 +1,11 @@
 -- Study Motivate ホワイトボード容量再設定（個人512KiB / 共有8MiB）
 -- 共有ボードの既存データは変更・削除しません。
 -- マージ関数・トリガー・RPCを同時に定義し、二重マージを防ぎます。
-
+BEGIN;
 ALTER TABLE public.group_whiteboards DROP CONSTRAINT IF EXISTS group_whiteboards_board_data_check1;
 ALTER TABLE public.group_whiteboards ADD CONSTRAINT group_whiteboards_board_data_check1
  CHECK(jsonb_typeof(board_data)='object' AND pg_column_size(board_data)<=8388608);
 COMMENT ON CONSTRAINT group_whiteboards_board_data_check1 ON public.group_whiteboards IS '共有ホワイトボードのJSONBデータは8MiB以下';
-BEGIN;
 CREATE OR REPLACE FUNCTION public.merge_whiteboard_jsonb(a jsonb,b jsonb)
 RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path=''
 AS $fn$
