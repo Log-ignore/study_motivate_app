@@ -1,11 +1,11 @@
 {
-  "version": "1.12.64",
+  "version": "1.12.65",
   "maintenance": false,
   "message": "新しいバージョンが公開されています。作業中のデータを保存してから、画面の「更新」ボタンを押してください。ボタンが表示されない場合は、Ctrl + Shift + R（Macは ⌘ + Shift + R）でページを再読み込みしてください。",
   "release_notes": [
-    "更新案内に、キャッシュを無視して再読み込みするキーボード操作を追加。",
-    "ChromeではWindows・Linux・ChromeOSは Ctrl + Shift + R、Macは ⌘ + Shift + R に対応。"
+    "管理者機能の「ページアナリティクス」を独立ページに分離。管理者機能内に専用ページへのボタンを配置。",
+    "「アカウント・グループ一覧を開く」ボタンを管理者機能内の専用ページ欄へ移動。"
   ],
   "push_release_version": "",
-  "release_notice_version": "1.12.64"
+  "release_notice_version": "1.12.65"
 }
