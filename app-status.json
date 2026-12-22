@@ -1,10 +1,10 @@
 {
-  "version": "1.12.69",
+  "version": "1.12.70",
   "maintenance": false,
   "message": "新しいバージョンを確認しました。安全な状態になり次第、自動で更新します。",
   "release_notes": [
-    "CSPの許可ハッシュを実際のインラインスクリプトに合わせて修正し、JavaScriptが実行されない不具合を解消。"
+    "グループチャットの送信直後に投稿を画面へ反映し、メンション通知処理による表示待ちを解消。受信側の更新間隔と不要な権限情報の再取得を見直し。"
   ],
   "push_release_version": "",
-  "release_notice_version": "1.12.69"
+  "release_notice_version": "1.12.70"
 }
