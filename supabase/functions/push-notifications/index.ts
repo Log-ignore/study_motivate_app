@@ -133,16 +133,18 @@ if(!message||message.sender_id!==actor.id)return bad("このメッセージの�
 const memberIds=[...new Set((members||[]).map((x:any)=>x.user_id).filter(Boolean))];
 if(!memberIds.includes(actor.id))return bad("グループ参加者のみ通知を送信できます。",403);
 const bodyText=String(message.message||"");
-const mentioned=[...new Set([...bodyText.matchAll(/(?:^|[^A-Za-z0-9_])@([a-z0-9_]{3,20})(?![A-Za-z0-9_])/gi)].map((m:any)=>String(m[1]).toLowerCase()))].slice(0,20);
-if(!mentioned.length)return out({ok:true,mentions:0,notices:0,sent:0,failed:0});
+const mentioned=[...new Set([...bodyText.matchAll(/(?:^|[^A-Za-z0-9_])@([a-z0-9_]{3,20})(?![A-Za-z0-9_])/gi)].map((m:any)=>String(m[1]).toLowerCase()))].slice(0,20),allMention=/(?:^|[^A-Za-z0-9_])@all(?![A-Za-z0-9_])/i.test(bodyText);
+if(!allMention&&!mentioned.length)return out({ok:true,mentions:0,notices:0,sent:0,failed:0});
+let profilesQuery=db.from("profiles").select("id,username,display_name").in("id",memberIds);
+if(!allMention)profilesQuery=profilesQuery.in("username",mentioned.filter((name:string)=>name!=="all"));
 const [{data:profiles,error:profilesError},{data:group,error:groupError},{data:blocks,error:blocksError}]=await Promise.all([
- db.from("profiles").select("id,username,display_name").in("id",memberIds).in("username",mentioned),
+ profilesQuery,
  db.from("study_groups").select("name").eq("id",groupId).maybeSingle(),
  db.from("blocks").select("blocker_id,blocked_id").or("blocker_id.eq."+actor.id+",blocked_id.eq."+actor.id)
 ]);
 if(profilesError)throw profilesError;if(groupError)throw groupError;if(blocksError)throw blocksError;
 const blocked=new Set((blocks||[]).flatMap((x:any)=>x.blocker_id===actor.id?[x.blocked_id]:x.blocked_id===actor.id?[x.blocker_id]:[]));
-const targets=(profiles||[]).filter((p:any)=>!blocked.has(p.id));
+const targets=(profiles||[]).filter((p:any)=>p.id!==actor.id&&!blocked.has(p.id));
 if(!targets.length)return out({ok:true,mentions:0,notices:0,sent:0,failed:0});
 const targetIds=targets.map((x:any)=>x.id);
 const [{data:enabledUsers,error:enabledError},{data:subscriptions,error:subscriptionError},{data:actorProfile,error:actorProfileError}]=await Promise.all([
@@ -157,7 +159,7 @@ const actorName=String(actorProfile?.display_name||actorProfile?.username||"メ�
 let notices=0,sent=0,failed=0,expired:string[]=[],pushUnavailable=false,noSubscription=0;
 const failures:any[]=[];
 for(const target of validTargets){
- const title="グループチャットでメンションされました",noticeBody=actorName+"さんが「"+groupName+"」で@"+target.username+"さんにメンションしました。"+(preview?"\n"+preview:""),sourceKey="group-mention:"+messageId+":"+target.id;
+ const title="グループチャットでメンションされました",noticeBody=allMention?actorName+"さんが「"+groupName+"」で全員にメンションしました。"+(preview?"\n"+preview:""):actorName+"さんが「"+groupName+"」で@"+target.username+"さんにメンションしました。"+(preview?"\n"+preview:""),sourceKey="group-mention:"+messageId+":"+target.id;
  const {error:noticeError}=await db.from("app_notices").upsert({user_id:target.id,title,body:noticeBody.slice(0,1900),notice_type:"system",source_key:sourceKey},{onConflict:"source_key",ignoreDuplicates:true});
  if(noticeError)throw noticeError;notices++;
  const subs=subsByUser.get(target.id)||[];if(!subs.length){noSubscription++;continue}
@@ -166,7 +168,7 @@ for(const target of validTargets){
  if(claimError?.code==="23505")continue;if(claimError)throw claimError;if(!claim)continue;
  webpush.setVapidDetails(VAPID_SUBJECT,VAPID_PUBLIC_KEY,VAPID_PRIVATE_KEY);
  let recipientSent=0,recipientFailed=0;
- const mentionPreview=preview.slice(0,120),mentionBody=actorName+"さんが「"+groupName+"」であなたにメンションしました。"+(mentionPreview?"\n「"+mentionPreview+"」":"");const payload=JSON.stringify({title:"グループチャットのメンション",body:eventTime(mentionBody).slice(0,260),url:"./",tag:"study-motivate-mention-"+messageId+"-"+target.id});
+ const mentionPreview=preview.slice(0,120),mentionBody=allMention?actorName+"さんが「"+groupName+"」で全員にメンションしました。"+(mentionPreview?"\n「"+mentionPreview+"」":""):actorName+"さんが「"+groupName+"」であなたにメンションしました。"+(mentionPreview?"\n「"+mentionPreview+"」":"");const payload=JSON.stringify({title:"グループチャットのメンション",body:eventTime(mentionBody).slice(0,260),url:"./",tag:"study-motivate-mention-"+messageId+"-"+target.id});
  for(const sub of subs){
   try{await webpush.sendNotification(sub.subscription,payload);sent++;recipientSent++}
   catch(e:any){
