@@ -1,10 +1,10 @@
 {
-  "version": "1.12.79",
+  "version": "1.12.80",
   "maintenance": false,
   "message": "新しいバージョンを確認しました。安全な状態になり次第、自動で更新します。",
   "release_notes": [
-    "チャットの初期表示を最新20件に固定し、IndexedDBに保存済みの過去履歴を再読み込み後も保持するよう修正しました。"
+    "チャットのキャッシュを既存履歴と統合して保存し、再読み込み後も追加取得済みの履歴を再利用。削除した投稿は端末内キャッシュからも除外します。"
   ],
   "push_release_version": "",
-  "release_notice_version": "1.12.79"
+  "release_notice_version": "1.12.80"
 }
