@@ -1,10 +1,10 @@
 {
-  "version": "1.12.85",
+  "version": "1.12.86",
   "maintenance": false,
   "message": "新しいバージョンを確認しました。安全な状態になり次第、自動で更新します。",
   "release_notes": [
-    "「アップデート・運営からのお知らせ」は最新5件を表示し、ボタンから10件ずつ追加表示できるように変更。"
+    "グループチャットで「@all」を送信すると、投稿者本人を含む有効なグループメンバー全員にプッシュ通知を送信するよう変更。"
   ],
   "push_release_version": "",
-  "release_notice_version": "1.12.85"
+  "release_notice_version": "1.12.86"
 }
