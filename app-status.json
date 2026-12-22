@@ -1,10 +1,10 @@
 {
-  "version": "1.12.78",
+  "version": "1.12.79",
   "maintenance": false,
   "message": "新しいバージョンを確認しました。安全な状態になり次第、自動で更新します。",
   "release_notes": [
-    "キャッシュに保存済みの過去チャットを再読み込み後も保持し、グループ画面の初期表示は常に最新20件に統一しました。"
+    "チャットの初期表示を最新20件に固定し、IndexedDBに保存済みの過去履歴を再読み込み後も保持するよう修正しました。"
   ],
   "push_release_version": "",
-  "release_notice_version": "1.12.78"
+  "release_notice_version": "1.12.79"
 }
