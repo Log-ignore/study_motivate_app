@@ -1045,3 +1045,12 @@
 - Supabaseのテーブル・RPC・RLS・Edge Functionに変更なし。SQL実行不要。
 - 自動更新お知らせを追加。プッシュ通知は送信しない。
 - app.jsとindex.html埋め込みの一致、CSPの2本のSHA-256、JavaScript・Service Worker構文を検査。
+
+
+## v1.12.86 @allの通知対象を投稿者本人まで拡張
+- `@all` の場合に限り、投稿者本人も通知対象へ含める。個別メンションでは従来どおり投稿者本人を除外。
+- 投稿者本人を含む全員について、有効アカウント確認・Push購読確認・重複送信防止を維持。
+- ブロック関係にある他メンバーと停止アカウントは従来どおり除外。
+- Supabase Edge Function `push-notifications` の再デプロイが必要。SQL変更なし。
+- app.jsとindex.html埋め込み一致、CSPの全インラインscript SHA-256、JavaScript・Service Worker構文、バージョン表記を確認。
+- 自動更新お知らせを追加。プッシュ通知による更新告知は送信しない。
