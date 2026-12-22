@@ -1,10 +1,10 @@
 {
-  "version": "1.12.68",
+  "version": "1.12.69",
   "maintenance": false,
   "message": "新しいバージョンを確認しました。安全な状態になり次第、自動で更新します。",
   "release_notes": [
-    "学習時間の計測中にタイマーのリセットボタンを押すと確認画面を表示し、誤操作による計測時間の消失を防止。キャンセルした場合は計測を継続。"
+    "CSPの許可ハッシュを実際のインラインスクリプトに合わせて修正し、JavaScriptが実行されない不具合を解消。"
   ],
   "push_release_version": "",
-  "release_notice_version": "1.12.68"
+  "release_notice_version": "1.12.69"
 }
