@@ -1054,3 +1054,10 @@
 - Supabase Edge Function `push-notifications` の再デプロイが必要。SQL変更なし。
 - app.jsとindex.html埋め込み一致、CSPの全インラインscript SHA-256、JavaScript・Service Worker構文、バージョン表記を確認。
 - 自動更新お知らせを追加。プッシュ通知による更新告知は送信しない。
+
+
+## v1.12.87 CSPハッシュの再修正（2026-12-22）
+- index.htmlの2本目のインラインJavaScriptで、CSPに登録されたSHA-256と実際の本文が不一致になっていたため、実ファイルから再計算した値へ修正。
+- app.jsとindex.html内のアプリ本体スクリプトを完全一致させ、CSPの全インラインscriptハッシュを再検証。
+- app.js・index.html・Service Worker・app-status.jsonのバージョンを1.12.87に同期。CSP制限の緩和は行わない。
+- 自動更新お知らせを追加。プッシュ通知は送信しない。
