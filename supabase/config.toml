@@ -1,5 +1,0 @@
-[functions.username-auth]
-verify_jwt = false
-
-[functions.push-notifications]
-verify_jwt = false
