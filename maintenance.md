@@ -1066,7 +1066,7 @@
 ## v1.12.88 Windows版Microsoft Edgeのプッシュ通知対応（2026-12-23）
 - Microsoft Edge（Windows）のPush購読先（`*.notify.windows.com`）への送信時に限り、WNSが要求する `X-WNS-Type: wns/raw` と `Content-Type: application/octet-stream` を付与。
 - Chrome・FirefoxなどWNS以外の送信先は従来の `web-push` 送信方法を維持。送信処理を共通化し、タイマー・フレンド学習・メンション・管理者通知・予約通知など全送信経路へ適用。
-- ガイド・報告のFAQにWindowsの通知許可・Windows側通知設定の確認手順を追加。
+- ガイド・報告のFAQにWindowsの通知許可・Windows側通知設定の確認手順を追加。新規登録画面と設定画面の通知説明から、自動アップデート通知を受け取るという古い記述を削除。
 - `@all` のFAQを現行仕様（投稿者本人を含む）へ修正。
 - app.jsとindex.html内のアプリ本体スクリプトを同期し、CSPの全インラインscript SHA-256を実本文から再計算。Service Worker・app-status.jsonのバージョンも1.12.88へ同期。
 - Supabase SQL変更なし。Edge Function `push-notifications` の再デプロイが必要。実Windows端末での受信確認は未実施。
