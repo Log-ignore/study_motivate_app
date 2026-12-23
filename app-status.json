@@ -1,10 +1,12 @@
 {
-  "version": "1.12.88",
+  "version": "1.12.89",
   "maintenance": false,
   "message": "新しいバージョンを確認しました。安全な状態になり次第、自動で更新します。",
   "release_notes": [
-    "Windows版Microsoft Edgeのプッシュ通知送信に対応。"
+    "グループ未読件数をデータベース側で一括集計し、メッセージ本文を取得せず件数だけを取得するよう変更。",
+    "お知らせ未読件数を端末内の保存情報から表示し、再表示時の不要な通信を削減。",
+    "アプリの更新確認間隔を30秒から10分に変更し、画面復帰・オンライン復帰時は確認を維持。"
   ],
   "push_release_version": "",
-  "release_notice_version": "1.12.88"
+  "release_notice_version": "1.12.89"
 }
