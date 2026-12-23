@@ -1,10 +1,10 @@
 {
-  "version": "1.12.87",
+  "version": "1.12.88",
   "maintenance": false,
   "message": "新しいバージョンを確認しました。安全な状態になり次第、自動で更新します。",
   "release_notes": [
-    "アプリの読み込み時の整合性を修正。"
+    "Windows版Microsoft Edgeのプッシュ通知送信に対応。"
   ],
   "push_release_version": "",
-  "release_notice_version": "1.12.87"
+  "release_notice_version": "1.12.88"
 }
