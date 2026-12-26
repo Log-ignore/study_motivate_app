@@ -1,5 +1,5 @@
 'use strict';
-const CACHE_NAME='study-motivate-shell-v1.12.96';
+const CACHE_NAME='study-motivate-shell-v1.12.97';
 const APP_VERSION=CACHE_NAME.slice('study-motivate-shell-v'.length);
 const APP_ROOT=new URL('./',self.registration.scope).href;
 function isAppShell(url){const u=new URL(url),root=new URL(APP_ROOT);return u.pathname===root.pathname||u.pathname===root.pathname+'index.html'}
