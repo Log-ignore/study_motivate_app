@@ -318,7 +318,7 @@ async function refreshOnlineSession(){
 }
 async function sbApi(path,options={},retry=true,identityRetry=0){
  const method=String(options.method||'GET').toUpperCase(),safeRead=method==='GET'||method==='HEAD',ttl=method==='GET'?apiReadCacheTtl(path):0,userId=onlineUser?.id||'guest',cacheKey=ttl?apiReadCacheKey(path,options,userId):'',table=ttl?String(path).split('?')[0].split('/')[0]:'';
- const identityChanged=()=>onlineUser?.id!==(userId==='guest'?null:userId);
+ const identityChanged=()=>(onlineUser?.id||null)!==(userId==='guest'?null:userId);
  const retryIdentity=()=>{if(safeRead&&identityRetry<2)return sbApi(path,options,retry,identityRetry+1);throw Error('アカウントが切り替わったため通信を中止しました')};
  let cached=null;
  if(ttl){cached=await readApiCacheEntry(cacheKey);if(identityChanged())return retryIdentity();if(cached&&cached.expiresAt>Date.now())return JSON.parse(JSON.stringify(cached.data));if(!navigator.onLine&&cached&&Date.now()-(cached.savedAt||0)<86400000)return JSON.parse(JSON.stringify(cached.data))}
@@ -336,7 +336,27 @@ async function sbApi(path,options={},retry=true,identityRetry=0){
 
 function rpcReadCacheTtl(name){return ({get_active_social_profiles:45000,get_public_profile:45000,get_group_member_profiles:45000,get_friend_ranking:15000,get_group_ranking:15000,list_blocked_profiles:45000,search_profile_by_username:20000})[String(name)]||0}
 function rpcCacheTable(name){return ({get_active_social_profiles:'profiles',get_public_profile:'profiles',get_group_member_profiles:'group_members',get_friend_ranking:'study_daily_stats',get_group_ranking:'study_daily_stats',list_blocked_profiles:'blocks',search_profile_by_username:'profiles'})[String(name)]||'rpc'}
-async function sbRpc(name,body){const userId=onlineUser?.id||'guest',ttl=rpcReadCacheTtl(name),key=ttl?API_READ_CACHE_PREFIX+':'+userId+':rpc:'+encodeURIComponent(String(name)+':'+JSON.stringify(body??null)):'',table=ttl?rpcCacheTable(name):'';let cached=ttl?await readApiCacheEntry(key):null;if(onlineUser?.id!==(userId==='guest'?null:userId))throw Error('アカウントが切り替わったため通信を中止しました');if(cached&&cached.expiresAt>Date.now())return JSON.parse(JSON.stringify(cached.data));if(ttl&&!navigator.onLine&&cached&&Date.now()-(cached.savedAt||0)<86400000)return JSON.parse(JSON.stringify(cached.data));try{const result=await sbApi('rpc/'+name,{method:'POST',body});if(ttl)await writeApiCacheEntry({key,userId,table,expiresAt:Date.now()+ttl,savedAt:Date.now(),data:result});const affected=rpcCacheInvalidationTables(name);if(affected)clearApiReadCache(userId,affected);return result}catch(e){if(ttl&&cached&&Date.now()-(cached.savedAt||0)<86400000&&(!e.status||e.status>=500)){console.warn('RPC通信失敗のため端末内キャッシュを使用します',name,e);return JSON.parse(JSON.stringify(cached.data))}throw e}}
+async function sbRpc(name,body,identityRetry=0){
+ const userId=onlineUser?.id||'guest',ttl=rpcReadCacheTtl(name),key=ttl?API_READ_CACHE_PREFIX+':'+userId+':rpc:'+encodeURIComponent(String(name)+':'+JSON.stringify(body??null)):'',table=ttl?rpcCacheTable(name):'';
+ const identityChanged=()=>(onlineUser?.id||null)!==(userId==='guest'?null:userId);
+ const retryIdentity=()=>{if(ttl&&identityRetry<2)return sbRpc(name,body,identityRetry+1);throw Error('アカウントが切り替わったため通信を中止しました')};
+ let cached=ttl?await readApiCacheEntry(key):null;
+ if(identityChanged())return retryIdentity();
+ if(cached&&cached.expiresAt>Date.now())return JSON.parse(JSON.stringify(cached.data));
+ if(ttl&&!navigator.onLine&&cached&&Date.now()-(cached.savedAt||0)<86400000)return JSON.parse(JSON.stringify(cached.data));
+ try{
+  const result=await sbApi('rpc/'+name,{method:'POST',body});
+  if(identityChanged())return retryIdentity();
+  if(ttl)await writeApiCacheEntry({key,userId,table,expiresAt:Date.now()+ttl,savedAt:Date.now(),data:result});
+  const affected=rpcCacheInvalidationTables(name);if(affected)clearApiReadCache(userId,affected);
+  return result;
+ }catch(e){
+  if(identityChanged())return retryIdentity();
+  if(ttl&&cached&&Date.now()-(cached.savedAt||0)<86400000&&(!e.status||e.status>=500)){console.warn('RPC通信失敗のため端末内キャッシュを使用します',name,e);return JSON.parse(JSON.stringify(cached.data))}
+  throw e;
+ }
+}
+
 async function touchPresence(){if(!onlineUser||!navigator.onLine||presenceBusy)return;presenceBusy=true;try{await Promise.all([sbRpc('touch_user_presence',{}),refreshPresenceIndicators()])}catch(e){console.warn('オンライン状態を更新できませんでした',e)}finally{presenceBusy=false}}
 function startPresenceHeartbeat(){if(!onlineUser||!isSocialPresencePage())return;if(presenceTimer)clearInterval(presenceTimer);touchPresence();presenceTimer=setInterval(()=>{if(isSocialPresencePage()&&document.visibilityState==='visible')touchPresence()},45000)}
 async function stopPresenceHeartbeat(clear=true){if(presenceTimer){clearInterval(presenceTimer);presenceTimer=null}if(clear&&onlineUser&&navigator.onLine){try{await sbRpc('clear_user_presence',{})}catch(e){console.warn('オンライン状態を解除できませんでした',e)}}}
