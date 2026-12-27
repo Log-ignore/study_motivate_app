@@ -237,7 +237,14 @@ BEGIN
     SELECT payload,deleted,updated_at INTO current_payload,current_deleted,current_updated
       FROM public.account_sync_items
       WHERE user_id=auth.uid() AND entity_type=v_type AND entity_id=v_id;
-    IF FOUND AND current_updated>v_updated THEN CONTINUE; END IF;
+    IF FOUND AND current_updated>v_updated THEN
+      -- 競合で古い変更を採用しない場合も現在値を新しいリビジョンで返し、送信側が必ず最新値を再取得できるようにする。
+      UPDATE public.account_sync_state SET revision=revision+1,updated_at=now()
+        WHERE user_id=auth.uid() RETURNING revision INTO v_revision;
+      UPDATE public.account_sync_items SET revision=v_revision
+        WHERE user_id=auth.uid() AND entity_type=v_type AND entity_id=v_id;
+      CONTINUE;
+    END IF;
     UPDATE public.account_sync_state SET revision=revision+1,updated_at=now()
       WHERE user_id=auth.uid() RETURNING revision INTO v_revision;
     INSERT INTO public.account_sync_items(user_id,entity_type,entity_id,revision,payload,deleted,updated_at)
