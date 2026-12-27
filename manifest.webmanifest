@@ -1,0 +1,19 @@
+{
+  "id": "./",
+  "name": "Study Motivate",
+  "short_name": "Study Motivate",
+  "description": "学習時間・学習内容を記録する学習管理アプリ",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f6fb",
+  "theme_color": "#f4f6fb",
+  "icons": [
+    {
+      "src": "./fa/favion_new.png",
+      "sizes": "any",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
