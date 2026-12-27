@@ -595,52 +595,184 @@ function mergeAccountCloudData(local,remote){
  return {...remote,...local,records:mergeList(local.records,remote.records),materials:mergeList(local.materials,remote.materials),tasks:mergeList(local.tasks,remote.tasks),tests:mergeList(local.tests,remote.tests),journals:{...(remote.journals||{}),...(local.journals||{})},subjects:[...new Set([...(remote.subjects||[]),...(local.subjects||[])])],settings:{...(remote.settings||{}),...(local.settings||{})}};
 }
 function storeAccountCloudData(userId,value){if(onlineUser?.id!==userId)throw new Error('アカウントが切り替わりました。');const normalized=normalizeAccountCloudData(value);localStorage.setItem(KEY+':user:'+userId,JSON.stringify(normalized));data=normalized}
+const ACCOUNT_SYNC_DB='study-motivate-account-sync-v1';
+let accountSyncDbPromise=null;
+function openAccountSyncDb(){
+ if(!('indexedDB'in window))return Promise.resolve(null);
+ if(accountSyncDbPromise)return accountSyncDbPromise;
+ accountSyncDbPromise=new Promise(resolve=>{
+  let request;
+  try{request=indexedDB.open(ACCOUNT_SYNC_DB,1)}catch(e){resolve(null);return}
+  request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains('states'))request.result.createObjectStore('states',{keyPath:'userId'})};
+  request.onsuccess=()=>{request.result.onversionchange=()=>{request.result.close();accountSyncDbPromise=null};resolve(request.result)};
+  request.onerror=()=>{accountSyncDbPromise=null;resolve(null)};
+  request.onblocked=()=>resolve(null);
+ });
+ return accountSyncDbPromise;
+}
+async function readAccountSyncState(userId){
+ const db=await openAccountSyncDb();if(!db)return null;
+ return new Promise(resolve=>{try{const req=db.transaction('states','readonly').objectStore('states').get(userId);req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>resolve(null)}catch(e){resolve(null)}});
+}
+async function writeAccountSyncState(userId,revision,snapshot){
+ const db=await openAccountSyncDb();if(!db)return false;
+ return new Promise(resolve=>{try{const tx=db.transaction('states','readwrite');tx.objectStore('states').put({userId,revision:Number.isSafeInteger(Number(revision))?Number(revision):0,snapshot,savedAt:Date.now()});tx.oncomplete=()=>resolve(true);tx.onerror=tx.onabort=()=>resolve(false)}catch(e){resolve(false)}});
+}
+function accountSyncStable(value){return JSON.stringify(value??null)}
+function accountSyncSettings(value){return {settings:value?.settings||{},subjects:value?.subjects||[],dailyGoal:value?.dailyGoal??60,weeklyGoal:value?.weeklyGoal??10,bestStreak:value?.bestStreak??0}}
+function buildAccountSyncChanges(current,baseline){
+ const changes=[],now=new Date().toISOString();
+ for(const kind of ['records','materials','tasks','tests']){
+  const before=new Map((Array.isArray(baseline?.[kind])?baseline[kind]:[]).filter(x=>x&&typeof x.id==='string').map(x=>[x.id,x]));
+  const after=new Map((Array.isArray(current?.[kind])?current[kind]:[]).filter(x=>x&&typeof x.id==='string').map(x=>[x.id,x]));
+  for(const [id,item] of after){const old=before.get(id);if(!old||accountSyncStable(old)!==accountSyncStable(item))changes.push({entity_type:kind,entity_id:id,payload:item,deleted:false,updated_at:item.updatedAt||item.updated_at||now})}
+  for(const id of before.keys())if(!after.has(id))changes.push({entity_type:kind,entity_id:id,payload:null,deleted:true,updated_at:now});
+ }
+ const beforeJ=baseline?.journals&&typeof baseline.journals==='object'?baseline.journals:{},afterJ=current?.journals&&typeof current.journals==='object'?current.journals:{};
+ for(const [id,payload] of Object.entries(afterJ))if(!Object.prototype.hasOwnProperty.call(beforeJ,id)||accountSyncStable(beforeJ[id])!==accountSyncStable(payload))changes.push({entity_type:'journals',entity_id:id,payload,deleted:false,updated_at:now});
+ for(const id of Object.keys(beforeJ))if(!Object.prototype.hasOwnProperty.call(afterJ,id))changes.push({entity_type:'journals',entity_id:id,payload:null,deleted:true,updated_at:now});
+ if(accountSyncStable(accountSyncSettings(current))!==accountSyncStable(accountSyncSettings(baseline)))changes.push({entity_type:'settings',entity_id:'main',payload:accountSyncSettings(current),deleted:false,updated_at:now});
+ return changes;
+}
+function applyAccountSyncChange(target,change,baseline){
+ const kind=change.entity_type,id=change.entity_id,remoteTime=Date.parse(change.updated_at||'')||0;
+ if(['records','materials','tasks','tests'].includes(kind)){
+  const list=Array.isArray(target[kind])?target[kind]:[],baseList=Array.isArray(baseline?.[kind])?baseline[kind]:[],index=list.findIndex(x=>x?.id===id),local=index>=0?list[index]:null,base=baseList.find(x=>x?.id===id)||null;
+  const locallyChanged=accountSyncStable(local)!==accountSyncStable(base);
+  const localTime=Date.parse(local?.updatedAt||local?.updated_at||'')||0;
+  if(locallyChanged&&localTime>remoteTime)return;
+  if(change.deleted){if(index>=0)list.splice(index,1)}
+  else if(index>=0)list[index]=change.payload;else list.push(change.payload);
+  target[kind]=list;return;
+ }
+ if(kind==='journals'){
+  const current=target.journals&&typeof target.journals==='object'?target.journals:{},base=baseline?.journals&&typeof baseline.journals==='object'?baseline.journals:{};
+  if(accountSyncStable(current[id])!==accountSyncStable(base[id]))return;
+  if(change.deleted)delete current[id];else current[id]=change.payload;
+  target.journals=current;return;
+ }
+ if(kind==='settings'){
+  if(accountSyncStable(accountSyncSettings(target))!==accountSyncStable(accountSyncSettings(baseline)))return;
+  if(!change.deleted&&change.payload){target.settings=change.payload.settings||{};target.subjects=Array.isArray(change.payload.subjects)?[...new Set(change.payload.subjects)]:target.subjects;target.dailyGoal=Number(change.payload.dailyGoal)||60;target.weeklyGoal=Number(change.payload.weeklyGoal)||10;target.bestStreak=Number(change.payload.bestStreak)||0}
+ }
+}
+async function fetchAccountSyncChanges(userId,sinceRevision){
+ let cursor=Math.max(0,Number(sinceRevision)||0),all=[],serverRevision=cursor;
+ for(let page=0;page<100;page++){
+  if(onlineUser?.id!==userId)throw new Error('アカウントが切り替わりました。');
+  const result=await sbRpc('get_account_sync_changes',{p_since_revision:cursor,p_limit:1000});
+  if(onlineUser?.id!==userId)throw new Error('アカウントが切り替わりました。');
+  const rows=Array.isArray(result?.changes)?result.changes:[];
+  serverRevision=Math.max(serverRevision,Number(result?.revision)||0);
+  all.push(...rows);
+  if(rows.length<1000){cursor=serverRevision;break}
+  const next=Math.max(...rows.map(x=>Number(x.revision)||0));
+  if(next<=cursor)throw new Error('同期変更番号が進まないため処理を中断しました。');
+  cursor=next;
+ }
+ if(all.length>=100000)throw new Error('同期対象が多いため安全のため一時停止しました。');
+ return {changes:all,revision:cursor};
+}
+async function pushAccountSyncChanges(userId,changes){
+ let revision=0;
+ for(let offset=0;offset<changes.length;offset+=200){
+  if(onlineUser?.id!==userId)throw new Error('アカウントが切り替わりました。');
+  const result=await sbRpc('apply_account_sync_changes',{p_changes:changes.slice(offset,offset+200)});
+  if(onlineUser?.id!==userId)throw new Error('アカウントが切り替わりました。');
+  revision=Math.max(revision,Number(result?.revision)||0);
+ }
+ return revision;
+}
 async function fetchAccountCloudRow(userId){const rows=await sbApi('user_data?select=data,updated_at&user_id=eq.'+encodeURIComponent(userId)+'&limit=1');if(onlineUser?.id!==userId)throw new Error('アカウントが切り替わりました。');return rows?.[0]||null}
 function scheduleAccountCloudSync(delay=2200){const userId=onlineUser?.id;if(!userId||cloudSyncReadyUserId!==userId||!navigator.onLine)return;clearTimeout(cloudSyncTimer);cloudSyncTimer=setTimeout(()=>{cloudSyncTimer=null;syncAccountCloudData(userId).catch(error=>{console.warn('学習データの自動同期に失敗しました',error);if(onlineUser?.id===userId&&navigator.onLine)scheduleAccountCloudSync(20000)})},delay)}
 async function initializeAccountCloudData(userId){
  if(!userId||onlineUser?.id!==userId)return false;
- const existing=cloudSyncInitPromises.get(userId);
- if(existing)return existing;
+ const existing=cloudSyncInitPromises.get(userId);if(existing)return existing;
  const task=(async()=>{
-  let changed=false,needsUpload=false;
   try{
-   const before=JSON.stringify(data),row=await fetchAccountCloudRow(userId);
+   const saved=await readAccountSyncState(userId),baseline=saved?.snapshot&&validBackup(saved.snapshot)?normalizeAccountCloudData(saved.snapshot):defaults(),localBefore=normalizeAccountCloudData(data);
+   const cursor=Number.isSafeInteger(Number(saved?.revision))?Number(saved.revision):0;
+   const pending=buildAccountSyncChanges(localBefore,baseline);
+   const remote=await fetchAccountSyncChanges(userId,cursor);
    if(onlineUser?.id!==userId)return false;
-   if(row){
-    const remote=normalizeAccountCloudData(row.data);
-    const merged=accountDataHasContent(data)?mergeAccountCloudData(data,remote):remote;
-    changed=JSON.stringify(merged)!==before;
-    needsUpload=JSON.stringify(merged)!==JSON.stringify(remote);
-    if(changed)storeAccountCloudData(userId,merged);
-    cloudSyncLastUpdatedAt=String(row.updated_at||'');
-    cloudSyncLastSnapshot=JSON.stringify(data);
-    $('cloudStatus')&&($('cloudStatus').textContent='クラウド同期済み · '+(row.updated_at?new Date(row.updated_at).toLocaleString('ja-JP'):'保存日時不明'));
-   }else{
-    cloudSyncLastUpdatedAt='';
-    cloudSyncLastSnapshot='';
-    needsUpload=accountDataHasContent(data);
+   const merged=normalizeAccountCloudData(JSON.parse(JSON.stringify(localBefore)));
+   for(const change of remote.changes)applyAccountSyncChange(merged,change,baseline);
+   if(pending.length){
+    const pendingMap=new Map(pending.map(x=>[x.entity_type+'\u0000'+x.entity_id,x]));
+    for(const change of pendingMap.values())applyAccountSyncChange(merged,change,baseline);
    }
+   if(onlineUser?.id!==userId)return false;
+   storeAccountCloudData(userId,merged);
+   const snapshot=JSON.stringify(data);
+   await writeAccountSyncState(userId,remote.revision,snapshot);
+   cloudSyncLastUpdatedAt=String(remote.revision);
+   cloudSyncLastSnapshot=snapshot;
+   cloudSyncReadyUserId=userId;
+   if(pending.length)scheduleAccountCloudSync(1200);
+   clearInterval(cloudSyncPollTimer);
+   cloudSyncPollTimer=setInterval(()=>{if(onlineUser?.id===userId&&!document.hidden&&navigator.onLine)pollAccountCloudData(userId).catch(e=>console.warn('変更番号の確認に失敗しました',e))},90000);
+   if(accountSyncStable(localBefore)!==snapshot&&!hasUnsafeAccountSwitchWork()&&!document.querySelector('.modal.open'))renderAll();
+   $('cloudStatus')&&($('cloudStatus').textContent='差分同期を準備しました · 変更番号 '+remote.revision);
+   return true;
   }catch(error){
-   console.warn('クラウド学習データの初期取得に失敗しました。端末内データを維持します。',error);
-   if(onlineUser?.id===userId)$('cloudStatus')&&($('cloudStatus').textContent='クラウド同期を確認できませんでした。端末内のデータは保持されています。');
+   console.warn('差分同期の初期化に失敗しました。端末内データを維持します。',error);
+   if(onlineUser?.id===userId)$('cloudStatus')&&($('cloudStatus').textContent='差分同期を開始できません。端末内のデータは保持されています。');
    return false;
   }
-  if(onlineUser?.id!==userId)return false;
-  cloudSyncReadyUserId=userId;
-  if(needsUpload)scheduleAccountCloudSync(1200);
-  clearInterval(cloudSyncPollTimer);
-  cloudSyncPollTimer=setInterval(()=>{
-   if(onlineUser?.id===userId&&!document.hidden&&navigator.onLine)pollAccountCloudData(userId).catch(error=>console.warn('クラウド学習データの確認に失敗しました',error));
-  },90000);
-  return changed;
  })();
- cloudSyncInitPromises.set(userId,task);
- try{return await task}
- finally{if(cloudSyncInitPromises.get(userId)===task)cloudSyncInitPromises.delete(userId)}
+ cloudSyncInitPromises.set(userId,task);try{return await task}finally{if(cloudSyncInitPromises.get(userId)===task)cloudSyncInitPromises.delete(userId)}
 }
-async function fetchAccountCloudMeta(userId){const rows=await sbApi('user_data?select=updated_at&user_id=eq.'+encodeURIComponent(userId)+'&limit=1');if(onlineUser?.id!==userId)throw new Error('アカウントが切り替わりました。');return rows?.[0]||null}
-async function syncAccountCloudData(userId){if(cloudSyncBusy||cloudBackupBusy||!navigator.onLine||onlineUser?.id!==userId||cloudSyncReadyUserId!==userId)return;cloudSyncBusy=true;try{for(let attempt=0;attempt<3;attempt++){if(onlineUser?.id!==userId)return;let localSnapshot=JSON.stringify(data),meta=await fetchAccountCloudMeta(userId);if(onlineUser?.id!==userId)return;if(JSON.stringify(data)!==localSnapshot)localSnapshot=JSON.stringify(data);if(meta){if((cloudSyncLastUpdatedAt&&String(meta.updated_at)!==cloudSyncLastUpdatedAt)||(!cloudSyncLastUpdatedAt&&accountDataHasContent(data))){const row=await fetchAccountCloudRow(userId);if(!row)continue;if(onlineUser?.id!==userId)return;if(JSON.stringify(data)!==localSnapshot)localSnapshot=JSON.stringify(data);const remote=normalizeAccountCloudData(row.data);if(localSnapshot===cloudSyncLastSnapshot){storeAccountCloudData(userId,remote);cloudSyncLastUpdatedAt=String(row.updated_at||'');cloudSyncLastSnapshot=JSON.stringify(data);if(!hasUnsafeAccountSwitchWork()&&!document.querySelector('.modal.open'))renderAll();$('cloudStatus')&&($('cloudStatus').textContent='別端末の最新データを同期しました。');return}else{const merged=mergeAccountCloudData(data,remote);if(JSON.stringify(merged)!==localSnapshot){storeAccountCloudData(userId,merged);localSnapshot=JSON.stringify(data);if(!hasUnsafeAccountSwitchWork()&&!document.querySelector('.modal.open'))renderAll()}}}const stamp=new Date().toISOString(),saved=await sbApi('user_data?select=updated_at&user_id=eq.'+encodeURIComponent(userId)+'&updated_at=eq.'+encodeURIComponent(meta.updated_at),{method:'PATCH',headers:{Prefer:'return=representation'},body:{data:JSON.parse(localSnapshot),updated_at:stamp}});if(onlineUser?.id!==userId)return;if(saved?.length){cloudSyncLastUpdatedAt=String(saved[0].updated_at||stamp);cloudSyncLastSnapshot=localSnapshot;$('cloudStatus')&&($('cloudStatus').textContent='クラウド自動同期済み · '+new Date(stamp).toLocaleTimeString('ja-JP'));if(JSON.stringify(data)!==localSnapshot)scheduleAccountCloudSync(1000);return}}else{if(!accountDataHasContent(data))return;const stamp=new Date().toISOString(),created=await sbApi('user_data?select=updated_at&on_conflict=user_id',{method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=representation'},body:{user_id:userId,data:JSON.parse(localSnapshot),updated_at:stamp}});if(onlineUser?.id!==userId)return;if(created?.length){cloudSyncLastUpdatedAt=String(created[0].updated_at||stamp);cloudSyncLastSnapshot=localSnapshot;$('cloudStatus')&&($('cloudStatus').textContent='クラウド自動同期済み · '+new Date(stamp).toLocaleTimeString('ja-JP'));if(JSON.stringify(data)!==localSnapshot)scheduleAccountCloudSync(1000);return}}}throw new Error('別端末での更新が続いているため同期を保留しました。次回自動的に再試行します。')}finally{cloudSyncBusy=false}}
-async function pollAccountCloudData(userId){if(onlineUser?.id!==userId||cloudSyncReadyUserId!==userId||cloudSyncBusy||document.hidden||!navigator.onLine||hasUnsafeAccountSwitchWork()||document.querySelector('.modal.open'))return;if(JSON.stringify(data)!==cloudSyncLastSnapshot){scheduleAccountCloudSync(500);return}const meta=await fetchAccountCloudMeta(userId);if(!meta||onlineUser?.id!==userId)return;if(JSON.stringify(data)!==cloudSyncLastSnapshot){scheduleAccountCloudSync(500);return}if(hasUnsafeAccountSwitchWork()||document.querySelector('.modal.open')||String(meta.updated_at||'')===cloudSyncLastUpdatedAt)return;const row=await fetchAccountCloudRow(userId);if(!row||onlineUser?.id!==userId)return;if(JSON.stringify(data)!==cloudSyncLastSnapshot||hasUnsafeAccountSwitchWork()||document.querySelector('.modal.open')){scheduleAccountCloudSync(500);return}const remote=normalizeAccountCloudData(row.data),localSnapshot=JSON.stringify(data);if(localSnapshot===cloudSyncLastSnapshot){storeAccountCloudData(userId,remote);cloudSyncLastUpdatedAt=String(row.updated_at||'');cloudSyncLastSnapshot=JSON.stringify(data);renderAll();$('cloudStatus')&&($('cloudStatus').textContent='別端末の最新データを同期しました。')}else{const merged=mergeAccountCloudData(data,remote);if(JSON.stringify(merged)!==localSnapshot){storeAccountCloudData(userId,merged);renderAll()}cloudSyncLastUpdatedAt=String(row.updated_at||'');cloudSyncLastSnapshot=JSON.stringify(data);scheduleAccountCloudSync(500)}}
+async function syncAccountCloudData(userId){
+ if(cloudSyncBusy||cloudBackupBusy||!navigator.onLine||onlineUser?.id!==userId||cloudSyncReadyUserId!==userId||hasUnsafeAccountSwitchWork()||document.querySelector('.modal.open'))return;
+ cloudSyncBusy=true;
+ try{
+  for(let attempt=0;attempt<3;attempt++){
+   if(onlineUser?.id!==userId)return;
+   const saved=await readAccountSyncState(userId),baseline=saved?.snapshot&&validBackup(saved.snapshot)?normalizeAccountCloudData(saved.snapshot):defaults(),localBefore=normalizeAccountCloudData(data),liveSnapshot=JSON.stringify(data),cursor=Number.isSafeInteger(Number(saved?.revision))?Number(saved.revision):0;
+   const localChanges=buildAccountSyncChanges(localBefore,baseline);
+   const remote=await fetchAccountSyncChanges(userId,cursor);
+   if(onlineUser?.id!==userId)return;
+   if(JSON.stringify(data)!==liveSnapshot||hasUnsafeAccountSwitchWork()||document.querySelector('.modal.open')){scheduleAccountCloudSync(1000);return}
+   const merged=normalizeAccountCloudData(JSON.parse(JSON.stringify(localBefore)));
+   for(const change of remote.changes)applyAccountSyncChange(merged,change,baseline);
+   for(const change of localChanges)applyAccountSyncChange(merged,change,baseline);
+   const surviving=[];
+   for(const change of localChanges){
+    const kind=change.entity_type,id=change.entity_id;
+    if(['records','materials','tasks','tests'].includes(kind)){
+     const item=merged[kind].find(x=>x?.id===id);
+     if(change.deleted?!item:!!item&&accountSyncStable(item)===accountSyncStable(change.payload))surviving.push(change);
+    }else if(kind==='journals'){
+     const exists=Object.prototype.hasOwnProperty.call(merged.journals||{},id);
+     if(change.deleted?!exists:exists&&accountSyncStable(merged.journals[id])===accountSyncStable(change.payload))surviving.push(change);
+    }else if(kind==='settings'&&accountSyncStable(accountSyncSettings(merged))===accountSyncStable(change.payload))surviving.push(change);
+   }
+   if(surviving.length)await pushAccountSyncChanges(userId,surviving);
+   if(onlineUser?.id!==userId)return;
+   if(JSON.stringify(data)!==liveSnapshot){scheduleAccountCloudSync(1000);return}
+   storeAccountCloudData(userId,merged);
+   const latestRevision=await sbRpc('get_account_sync_revision',{});
+   if(onlineUser?.id!==userId)return;
+   const revision=Math.max(remote.revision,Number(latestRevision)||0);
+   const snapshot=JSON.stringify(data);
+   await writeAccountSyncState(userId,revision,snapshot);
+   cloudSyncLastUpdatedAt=String(revision);cloudSyncLastSnapshot=snapshot;
+   if(accountSyncStable(localBefore)!==snapshot&&!hasUnsafeAccountSwitchWork()&&!document.querySelector('.modal.open'))renderAll();
+   $('cloudStatus')&&($('cloudStatus').textContent='差分同期済み · 変更番号 '+revision);
+   if(JSON.stringify(data)!==snapshot)scheduleAccountCloudSync(1000);
+   return;
+  }
+  throw new Error('同時編集が続いているため同期を保留しました。自動的に再試行します。');
+ }finally{cloudSyncBusy=false}
+}
+async function pollAccountCloudData(userId){
+ if(onlineUser?.id!==userId||cloudSyncReadyUserId!==userId||cloudSyncBusy||document.hidden||!navigator.onLine||hasUnsafeAccountSwitchWork()||document.querySelector('.modal.open'))return;
+ if(JSON.stringify(data)!==cloudSyncLastSnapshot){scheduleAccountCloudSync(500);return}
+ const revision=Number(await sbRpc('get_account_sync_revision',{}))||0;
+ if(onlineUser?.id!==userId)return;
+ if(revision===Number(cloudSyncLastUpdatedAt))return;
+ scheduleAccountCloudSync(100);
+}
 async function cloudPull(){if(!onlineUser){toast('クラウド復元にはログインが必要です。');return}if(hasUnsafeAccountSwitchWork()||document.querySelector('.modal.open')){toast('タイマー・入力・同期などの作業を終了してから復元してください。');return}if(!confirm('クラウドのデータでこの端末の学習データを置き換えます。先に必要ならJSONバックアップを取得してください。'))return;const ownerId=onlineUser.id,localSnapshot=JSON.stringify(data);try{let rows=await sbApi('user_data?select=data,updated_at&user_id=eq.'+ownerId);if(onlineUser?.id!==ownerId||hasUnsafeAccountSwitchWork()||document.querySelector('.modal.open')||JSON.stringify(data)!==localSnapshot)throw new Error('復元中にアカウントまたは端末側の作業が変更されたため、復元を中止しました。');if(!rows.length){toast('クラウドバックアップがありません。');return}let x=rows[0].data;if(!validBackup(x))throw new Error('クラウドデータの形式が不正です。');if(!confirm('バックアップ日時：'+new Date(rows[0].updated_at).toLocaleString('ja-JP')+'\\nこの内容で置き換えますか？'))return;if(onlineUser?.id!==ownerId||hasUnsafeAccountSwitchWork()||document.querySelector('.modal.open')||JSON.stringify(data)!==localSnapshot)throw new Error('復元前に端末側の作業が変更されたため、復元を中止しました。');let previous=data;data={...defaults(),...x,subjects:[...new Set(x.subjects)],tests:Array.isArray(x.tests)?x.tests:[],settings:x.settings||{}};if(!save()){data=previous;return}renderAll();$('cloudStatus').textContent='クラウドから復元しました。';toast('クラウドデータを復元しました。')}catch(e){toast('復元できません：'+e.message)}}
 async function createGroup(){let name=$('groupName').value.trim();if(!name||name.length>40){toast('グループ名を入力してください。');return}try{let code=crypto.randomUUID().replace(/-/g,'').slice(0,12).toUpperCase(),g=await sbRpc('create_study_group',{p_name:name,p_code:code});if(!Array.isArray(g)||!g.length)throw new Error('グループを作成できませんでした。');$('groupName').value='';await loadGroups(true);toast('グループを作成しました。招待コード：'+code)}catch(e){toast(e.message)}}
 async function joinGroup(){let code=$('groupCode').value.trim().toUpperCase();if(!/^[A-Z0-9]{12}$/.test(code)){toast('招待コードを確認してください。');return}try{await sbRpc('join_group_by_code',{p_code:code});$('groupCode').value='';await loadGroups(true);toast('グループに参加しました。')}catch(e){toast(e.message)}}
