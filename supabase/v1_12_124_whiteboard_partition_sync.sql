@@ -167,6 +167,11 @@ BEGIN
       RAISE EXCEPTION '区画データにnotes/strokes配列が必要です';
     END IF;
 
+    IF jsonb_typeof(item->'expectedRevision') <> 'number'
+       OR (item->>'expectedRevision')::bigint < 0 THEN
+      RAISE EXCEPTION '区画の期待変更番号が不正です';
+    END IF;
+
     INSERT INTO public.group_whiteboard_partitions (
       group_id, partition_x, partition_y, revision,
       partition_data, updated_by, updated_at
@@ -180,11 +185,17 @@ BEGIN
       partition_data = EXCLUDED.partition_data,
       updated_by = auth.uid(),
       updated_at = now()
+    WHERE public.group_whiteboard_partitions.revision = (item->>'expectedRevision')::bigint
     RETURNING jsonb_build_object(
       'x', partition_x,
       'y', partition_y,
       'revision', revision
     ) INTO saved;
+
+    IF saved IS NULL THEN
+      RAISE EXCEPTION '区画の同時編集を検出しました。最新データを再取得してください'
+        USING ERRCODE = '40001';
+    END IF;
 
     result := result || jsonb_build_array(saved);
   END LOOP;
