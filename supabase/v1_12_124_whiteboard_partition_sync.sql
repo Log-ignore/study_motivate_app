@@ -1,0 +1,203 @@
+-- Study Motivate v1.12.124
+-- 共有ホワイトボードを区画単位で差分同期するための追加テーブル・RPC。
+-- 既存のgroup_whiteboardsとmerge_group_whiteboardは削除・変更しません。
+-- 既存データの移行とクライアント切替は別途行い、準備完了まで旧方式を維持します。
+
+BEGIN;
+
+CREATE TABLE IF NOT EXISTS public.group_whiteboard_partitions (
+  group_id uuid NOT NULL,
+  partition_x integer NOT NULL,
+  partition_y integer NOT NULL,
+  revision bigint NOT NULL DEFAULT 1 CHECK (revision > 0),
+  partition_data jsonb NOT NULL DEFAULT '{"notes":[],"strokes":[]}'::jsonb,
+  updated_by uuid,
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (group_id, partition_x, partition_y),
+  CONSTRAINT group_whiteboard_partitions_data_object
+    CHECK (jsonb_typeof(partition_data) = 'object'),
+  CONSTRAINT group_whiteboard_partitions_data_size
+    CHECK (pg_column_size(partition_data) <= 1048576),
+  CONSTRAINT group_whiteboard_partitions_coordinates
+    CHECK (abs(partition_x::bigint) <= 100000 AND abs(partition_y::bigint) <= 100000)
+);
+
+ALTER TABLE public.group_whiteboard_partitions ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.group_whiteboard_partitions FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.get_group_whiteboard_partition_revisions(p_group_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  result jsonb;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'ログインが必要です';
+  END IF;
+  IF NOT public.is_group_member(auth.uid(), p_group_id) THEN
+    RAISE EXCEPTION 'グループへのアクセス権がありません';
+  END IF;
+
+  SELECT COALESCE(
+    jsonb_agg(
+      jsonb_build_object(
+        'x', partition_x,
+        'y', partition_y,
+        'revision', revision
+      )
+      ORDER BY partition_y, partition_x
+    ),
+    '[]'::jsonb
+  )
+  INTO result
+  FROM public.group_whiteboard_partitions
+  WHERE group_id = p_group_id;
+
+  RETURN result;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.get_group_whiteboard_partition_changes(
+  p_group_id uuid,
+  p_known_revisions jsonb DEFAULT '[]'::jsonb
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  result jsonb;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'ログインが必要です';
+  END IF;
+  IF NOT public.is_group_member(auth.uid(), p_group_id) THEN
+    RAISE EXCEPTION 'グループへのアクセス権がありません';
+  END IF;
+  IF jsonb_typeof(COALESCE(p_known_revisions, '[]'::jsonb)) <> 'array'
+     OR jsonb_array_length(COALESCE(p_known_revisions, '[]'::jsonb)) > 10000 THEN
+    RAISE EXCEPTION '既知の変更番号が不正です';
+  END IF;
+
+  SELECT COALESCE(
+    jsonb_agg(
+      jsonb_build_object(
+        'x', p.partition_x,
+        'y', p.partition_y,
+        'revision', p.revision,
+        'data', p.partition_data
+      )
+      ORDER BY p.partition_y, p.partition_x
+    ),
+    '[]'::jsonb
+  )
+  INTO result
+  FROM public.group_whiteboard_partitions p
+  WHERE p.group_id = p_group_id
+    AND p.revision > COALESCE((
+      SELECT max((v->>'revision')::bigint)
+      FROM jsonb_array_elements(COALESCE(p_known_revisions, '[]'::jsonb)) v
+      WHERE (v->>'x')::integer = p.partition_x
+        AND (v->>'y')::integer = p.partition_y
+    ), 0);
+
+  RETURN result;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.merge_group_whiteboard_partitions(
+  p_group_id uuid,
+  p_partitions jsonb
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  item jsonb;
+  px integer;
+  py integer;
+  pdata jsonb;
+  result jsonb := '[]'::jsonb;
+  saved jsonb;
+  item_count integer := 0;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'ログインが必要です';
+  END IF;
+  IF NOT public.is_group_member(auth.uid(), p_group_id) THEN
+    RAISE EXCEPTION 'グループへのアクセス権がありません';
+  END IF;
+  IF jsonb_typeof(p_partitions) <> 'array' THEN
+    RAISE EXCEPTION '区画データは配列で指定してください';
+  END IF;
+
+  FOR item IN SELECT value FROM jsonb_array_elements(p_partitions)
+  LOOP
+    item_count := item_count + 1;
+    IF item_count > 64 THEN
+      RAISE EXCEPTION '一度に保存できる区画は64個までです';
+    END IF;
+    IF jsonb_typeof(item) <> 'object'
+       OR jsonb_typeof(item->'x') <> 'number'
+       OR jsonb_typeof(item->'y') <> 'number'
+       OR jsonb_typeof(item->'data') <> 'object' THEN
+      RAISE EXCEPTION '区画データの形式が不正です';
+    END IF;
+
+    px := (item->>'x')::integer;
+    py := (item->>'y')::integer;
+    pdata := item->'data';
+
+    IF abs(px::bigint) > 100000 OR abs(py::bigint) > 100000 THEN
+      RAISE EXCEPTION '区画座標が上限を超えています';
+    END IF;
+    IF pg_column_size(pdata) > 1048576 THEN
+      RAISE EXCEPTION '区画データは1MiB以下にしてください';
+    END IF;
+    IF jsonb_typeof(pdata->'notes') <> 'array'
+       OR jsonb_typeof(pdata->'strokes') <> 'array' THEN
+      RAISE EXCEPTION '区画データにnotes/strokes配列が必要です';
+    END IF;
+
+    INSERT INTO public.group_whiteboard_partitions (
+      group_id, partition_x, partition_y, revision,
+      partition_data, updated_by, updated_at
+    )
+    VALUES (
+      p_group_id, px, py, 1, pdata, auth.uid(), now()
+    )
+    ON CONFLICT (group_id, partition_x, partition_y)
+    DO UPDATE SET
+      revision = public.group_whiteboard_partitions.revision + 1,
+      partition_data = EXCLUDED.partition_data,
+      updated_by = auth.uid(),
+      updated_at = now()
+    RETURNING jsonb_build_object(
+      'x', partition_x,
+      'y', partition_y,
+      'revision', revision
+    ) INTO saved;
+
+    result := result || jsonb_build_array(saved);
+  END LOOP;
+
+  RETURN result;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.get_group_whiteboard_partition_revisions(uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.get_group_whiteboard_partition_changes(uuid, jsonb) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.merge_group_whiteboard_partitions(uuid, jsonb) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_group_whiteboard_partition_revisions(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_group_whiteboard_partition_changes(uuid, jsonb) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.merge_group_whiteboard_partitions(uuid, jsonb) TO authenticated;
+
+COMMIT;
