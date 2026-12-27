@@ -38,7 +38,7 @@ RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public, pg_temp
-AS $
+AS $$
 DECLARE
   target_group_id uuid;
 BEGIN
@@ -58,7 +58,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$$;
 
 REVOKE ALL ON FUNCTION public.bump_group_whiteboard_legacy_revision() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS group_whiteboards_bump_legacy_revision ON public.group_whiteboards;
