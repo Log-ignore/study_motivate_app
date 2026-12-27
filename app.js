@@ -705,7 +705,7 @@ async function initializeAccountCloudData(userId){
     if(onlineUser?.id!==userId)return false;
     if(legacy?.data&&validBackup(legacy.data)){
      const legacyData=normalizeAccountCloudData(legacy.data);
-     localBefore=accountDataHasContent(localBefore)?normalizeAccountCloudData(mergeAccountCloudData(localBefore,legacyData)):legacyData;
+     localBefore=accountDataHasContent(localBefore)?normalizeAccountCloudData({...mergeAccountCloudData(localBefore,legacyData),dailyGoal:Number(localBefore.dailyGoal)!==60?localBefore.dailyGoal:legacyData.dailyGoal,weeklyGoal:Number(localBefore.weeklyGoal)!==10?localBefore.weeklyGoal:legacyData.weeklyGoal,bestStreak:Math.max(Number(localBefore.bestStreak)||0,Number(legacyData.bestStreak)||0)}):legacyData;
      pending=buildAccountSyncChanges(localBefore,defaults());
     }
    }
@@ -747,6 +747,7 @@ async function initializeAccountCloudData(userId){
    cloudSyncPollTimer=setInterval(()=>{if(onlineUser?.id===userId&&!document.hidden&&navigator.onLine)pollAccountCloudData(userId).catch(e=>console.warn('変更番号の確認に失敗しました',e))},90000);
    if(accountSyncStable(localBefore)!==snapshot&&!hasUnsafeAccountSwitchWork()&&!document.querySelector('.modal.open'))renderAll();
    $('cloudStatus')&&($('cloudStatus').textContent='差分同期を準備しました · 変更番号 '+tail.revision);
+   if(JSON.stringify(data)!==snapshot)scheduleAccountCloudSync(500);
    return true;
   }catch(error){
    console.warn('差分同期の初期化に失敗しました。端末内データを維持します。',error);
@@ -757,7 +758,9 @@ async function initializeAccountCloudData(userId){
  cloudSyncInitPromises.set(userId,task);try{return await task}finally{if(cloudSyncInitPromises.get(userId)===task)cloudSyncInitPromises.delete(userId)}
 }
 async function syncAccountCloudData(userId){
- if(cloudSyncBusy||cloudBackupBusy||!navigator.onLine||onlineUser?.id!==userId||cloudSyncReadyUserId!==userId||hasUnsafeAccountSwitchWork()||document.querySelector('.modal.open'))return;
+ if(!navigator.onLine||onlineUser?.id!==userId||cloudSyncReadyUserId!==userId)return;
+ if(cloudSyncBusy||cloudBackupBusy){scheduleAccountCloudSync(1000);return}
+ if(hasUnsafeAccountSwitchWork()||document.querySelector('.modal.open'))return;
  cloudSyncBusy=true;
  try{
   for(let attempt=0;attempt<3;attempt++){
