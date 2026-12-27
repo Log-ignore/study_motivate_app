@@ -163,7 +163,7 @@ function stampChangedCloudItems(previous,current){
   }
  }
 }
-function save(){try{let previous=null;try{previous=JSON.parse(localStorage.getItem(dataStorageKey())||'null')}catch(e){}stampChangedCloudItems(previous,data);localStorage.setItem(dataStorageKey(),JSON.stringify(data));if(onlineUser){scheduleStudyStatsSync();scheduleAccountCloudSync()}return true}catch(e){toast('保存に失敗しました。空き容量を確認してください。');return false}}
+function save(stamp=true){try{let previous=null;try{previous=JSON.parse(localStorage.getItem(dataStorageKey())||'null')}catch(e){}if(stamp)stampChangedCloudItems(previous,data);localStorage.setItem(dataStorageKey(),JSON.stringify(data));if(onlineUser){scheduleStudyStatsSync();scheduleAccountCloudSync()}return true}catch(e){toast('保存に失敗しました。空き容量を確認してください。');return false}}
 function toast(s){$('toast').textContent=s;$('toast').classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').classList.remove('show'),2400)}
 const buttonLoadingTasks=new WeakMap();async function runWithButtonLoading(button,task,label='更新中'){if(!button)return task();const active=buttonLoadingTasks.get(button);if(active)return active;const wasDisabled=button.disabled,indicator=document.createElement('span');button.dataset.loading='true';button.disabled=true;button.setAttribute('aria-busy','true');indicator.className='button-loading-indicator';indicator.setAttribute('role','status');indicator.textContent=label;button.insertAdjacentElement('afterend',indicator);const operation=(async()=>{try{return await Promise.resolve().then(task)}finally{indicator.remove();button.disabled=wasDisabled;button.removeAttribute('aria-busy');delete button.dataset.loading;buttonLoadingTasks.delete(button)}})();buttonLoadingTasks.set(button,operation);return operation}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -964,7 +964,7 @@ async function cloudPull(){
   if(!confirm('変更番号：'+remote.revision+'\nこの内容で置き換えますか？'))return;
   if(onlineUser?.id!==ownerId||hasUnsafeAccountSwitchWork()||document.querySelector('.modal.open')||JSON.stringify(data)!==localSnapshot)throw new Error('復元前に端末側の作業が変更されたため、復元を中止しました。');
   const previous=data;data=restored;
-  if(!save()){data=previous;return}
+  if(!save(false)){data=previous;return}
   const snapshot=JSON.stringify(data);
   await writeAccountSyncState(ownerId,remote.revision,snapshot);
   cloudSyncReadyUserId=ownerId;cloudSyncLastUpdatedAt=String(remote.revision);cloudSyncLastSnapshot=snapshot;
