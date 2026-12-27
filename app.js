@@ -771,9 +771,9 @@ async function syncAccountCloudData(userId){
  if(!navigator.onLine||onlineUser?.id!==userId||cloudSyncReadyUserId!==userId)return;
  if(cloudSyncBusy||cloudBackupBusy){scheduleAccountCloudSync(1000);return}
  if(hasUnsafeAccountSwitchWork()||document.querySelector('.modal.open'))return;
- if(!await openAccountSyncDb())throw new Error('端末内の同期状態を保存できないため、差分同期を中断しました。');
  cloudSyncBusy=true;
  try{
+  if(!await openAccountSyncDb())throw new Error('端末内の同期状態を保存できないため、差分同期を中断しました。');
   for(let attempt=0;attempt<3;attempt++){
    if(onlineUser?.id!==userId)return;
    const saved=await readAccountSyncState(userId),baseline=saved?.snapshot&&validBackup(saved.snapshot)?normalizeAccountCloudData(saved.snapshot):defaults(),localBefore=normalizeAccountCloudData(data),liveSnapshot=JSON.stringify(data),cursor=Number.isSafeInteger(Number(saved?.revision))?Number(saved.revision):0;
