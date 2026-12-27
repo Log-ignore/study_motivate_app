@@ -695,33 +695,49 @@ async function initializeAccountCloudData(userId){
  const existing=cloudSyncInitPromises.get(userId);if(existing)return existing;
  const task=(async()=>{
   try{
-   const saved=await readAccountSyncState(userId),baseline=saved?.snapshot&&validBackup(saved.snapshot)?normalizeAccountCloudData(saved.snapshot):defaults(),localBefore=normalizeAccountCloudData(data);
+   const saved=await readAccountSyncState(userId),baseline=saved?.snapshot&&validBackup(saved.snapshot)?normalizeAccountCloudData(saved.snapshot):defaults(),localBefore=normalizeAccountCloudData(data),liveSnapshot=JSON.stringify(data);
    const cursor=Number.isSafeInteger(Number(saved?.revision))?Number(saved.revision):0;
-   const pending=buildAccountSyncChanges(localBefore,baseline);
+   let pending=buildAccountSyncChanges(localBefore,baseline);
    const remote=await fetchAccountSyncChanges(userId,cursor);
    if(onlineUser?.id!==userId)return false;
+   if(JSON.stringify(data)!==liveSnapshot){
+    setTimeout(()=>{if(onlineUser?.id===userId)initializeAccountCloudData(userId).catch(e=>console.warn('差分同期の初期化を再試行できませんでした',e))},1200);
+    return false;
+   }
    const merged=normalizeAccountCloudData(JSON.parse(JSON.stringify(localBefore)));
    for(const change of remote.changes)applyAccountSyncChange(merged,change,baseline,false,pending);
-   if(pending.length){
-    const pendingMap=new Map(pending.map(x=>[x.entity_type+'\u0000'+x.entity_id,x]));
-    for(const change of pendingMap.values()){
-     const remoteChange=[...remote.changes].reverse().find(x=>x.entity_type===change.entity_type&&x.entity_id===change.entity_id);
-     if(remoteChange&&Date.parse(remoteChange.updated_at||'')>Date.parse(change.updated_at||''))continue;
-     applyAccountSyncChange(merged,change,baseline,true,pending);
-    }
+   const pendingMap=new Map(pending.map(x=>[x.entity_type+'\u0000'+x.entity_id,x]));
+   const surviving=[];
+   for(const change of pendingMap.values()){
+    const remoteChange=[...remote.changes].reverse().find(x=>x.entity_type===change.entity_type&&x.entity_id===change.entity_id);
+    if(remoteChange&&Date.parse(remoteChange.updated_at||'')>Date.parse(change.updated_at||''))continue;
+    applyAccountSyncChange(merged,change,baseline,true,pending);
+    const kind=change.entity_type,id=change.entity_id;
+    if(['records','materials','tasks','tests'].includes(kind)){
+     const item=merged[kind].find(x=>x?.id===id);
+     if(change.deleted?!item:!!item&&accountSyncStable(item)===accountSyncStable(change.payload))surviving.push(change);
+    }else if(kind==='journals'){
+     const exists=Object.prototype.hasOwnProperty.call(merged.journals||{},id);
+     if(change.deleted?!exists:exists&&accountSyncStable(merged.journals[id])===accountSyncStable(change.payload?.value))surviving.push(change);
+    }else if(kind==='settings'&&accountSyncStable(accountSyncSettings(merged))===accountSyncStable(change.payload))surviving.push(change);
    }
+   if(surviving.length)await pushAccountSyncChanges(userId,surviving);
    if(onlineUser?.id!==userId)return false;
+   const tail=await fetchAccountSyncChanges(userId,remote.revision);
+   if(onlineUser?.id!==userId)return false;
+   if(JSON.stringify(data)!==liveSnapshot){
+    setTimeout(()=>{if(onlineUser?.id===userId)initializeAccountCloudData(userId).catch(e=>console.warn('差分同期の初期化を再試行できませんでした',e))},1200);
+    return false;
+   }
+   for(const change of tail.changes)applyAccountSyncChange(merged,change,baseline,false,pending);
    storeAccountCloudData(userId,merged);
    const snapshot=JSON.stringify(data);
-   await writeAccountSyncState(userId,remote.revision,snapshot);
-   cloudSyncLastUpdatedAt=String(remote.revision);
-   cloudSyncLastSnapshot=snapshot;
-   cloudSyncReadyUserId=userId;
-   if(pending.length)scheduleAccountCloudSync(1200);
+   await writeAccountSyncState(userId,tail.revision,snapshot);
+   cloudSyncLastUpdatedAt=String(tail.revision);cloudSyncLastSnapshot=snapshot;cloudSyncReadyUserId=userId;
    clearInterval(cloudSyncPollTimer);
    cloudSyncPollTimer=setInterval(()=>{if(onlineUser?.id===userId&&!document.hidden&&navigator.onLine)pollAccountCloudData(userId).catch(e=>console.warn('変更番号の確認に失敗しました',e))},90000);
    if(accountSyncStable(localBefore)!==snapshot&&!hasUnsafeAccountSwitchWork()&&!document.querySelector('.modal.open'))renderAll();
-   $('cloudStatus')&&($('cloudStatus').textContent='差分同期を準備しました · 変更番号 '+remote.revision);
+   $('cloudStatus')&&($('cloudStatus').textContent='差分同期を準備しました · 変更番号 '+tail.revision);
    return true;
   }catch(error){
    console.warn('差分同期の初期化に失敗しました。端末内データを維持します。',error);
