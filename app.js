@@ -690,7 +690,7 @@ async function loadGroupChat(id,options={}){
    const incomingIds=(fresh||[]).filter(x=>x.sender_id!==onlineUser.id).map(x=>x.id),ownIds=rows.slice(-20).filter(x=>x.sender_id===onlineUser.id).map(x=>x.id),readPollDue=!options.silent||now-(groupChatReadPollAt.get(id)||0)>=60000;
    const [incomingReads,ownReads]=await Promise.all([incomingIds.length?sbApi('group_message_reads?select=message_id&message_id=in.('+incomingIds.join(',')+')&user_id=eq.'+onlineUser.id):Promise.resolve([]),readPollDue&&ownIds.length?sbApi('group_message_reads?select=message_id,user_id&message_id=in.('+ownIds.join(',')+')'):Promise.resolve([])]);
    if(readPollDue&&ownIds.length)groupChatReadPollAt.set(id,now);if(seq!==groupChatLoadSeq||id!==activeGroupId)return;
-   const counts={},readSet=new Set((incomingReads||[]).map(x=>x.message_id));for(const messageId of ownIds)counts[messageId]=0;for(const receipt of ownReads||[])counts[receipt.message_id]=(counts[receipt.message_id]||0)+1;
+   const counts={},readSet=new Set((incomingReads||[]).map(x=>x.message_id));if(readPollDue)for(const messageId of ownIds)counts[messageId]=0;for(const receipt of ownReads||[])counts[receipt.message_id]=(counts[receipt.message_id]||0)+1;
    const toMark=(fresh||[]).filter(x=>x.sender_id!==onlineUser.id&&!readSet.has(x.id)).map(x=>({message_id:x.id,user_id:onlineUser.id}));
    if(toMark.length)sbApi('group_message_reads',{method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=minimal'},body:toMark}).catch(e=>console.warn('既読保存失敗',e));
    for(const x of rows)if(counts[x.id]!==undefined)x._readCount=counts[x.id];
