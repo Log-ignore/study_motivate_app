@@ -123,6 +123,7 @@ SET search_path = public, pg_temp
 AS $$
 DECLARE
   result jsonb;
+  known_item jsonb;
 BEGIN
   IF auth.uid() IS NULL THEN
     RAISE EXCEPTION 'ログインが必要です';
@@ -134,6 +135,19 @@ BEGIN
      OR jsonb_array_length(COALESCE(p_known_revisions, '[]'::jsonb)) > 10000 THEN
     RAISE EXCEPTION '既知の変更番号が不正です';
   END IF;
+  FOR known_item IN SELECT value FROM jsonb_array_elements(COALESCE(p_known_revisions, '[]'::jsonb))
+  LOOP
+    IF jsonb_typeof(known_item) IS DISTINCT FROM 'object'
+       OR jsonb_typeof(known_item->'x') IS DISTINCT FROM 'number'
+       OR jsonb_typeof(known_item->'y') IS DISTINCT FROM 'number'
+       OR jsonb_typeof(known_item->'revision') IS DISTINCT FROM 'number'
+       OR (known_item->>'x')::numeric <> trunc((known_item->>'x')::numeric)
+       OR (known_item->>'y')::numeric <> trunc((known_item->>'y')::numeric)
+       OR (known_item->>'revision')::numeric <> trunc((known_item->>'revision')::numeric)
+       OR (known_item->>'revision')::numeric < 0 THEN
+      RAISE EXCEPTION '既知の変更番号に不正な値があります';
+    END IF;
+  END LOOP;
 
   SELECT COALESCE(
     jsonb_agg(
@@ -206,6 +220,10 @@ BEGIN
       RAISE EXCEPTION '区画データの形式が不正です';
     END IF;
 
+    IF (item->>'x')::numeric <> trunc((item->>'x')::numeric)
+       OR (item->>'y')::numeric <> trunc((item->>'y')::numeric) THEN
+      RAISE EXCEPTION '区画座標は整数で指定してください';
+    END IF;
     px := (item->>'x')::integer;
     py := (item->>'y')::integer;
     pdata := item->'data';
@@ -222,7 +240,8 @@ BEGIN
     END IF;
 
     IF jsonb_typeof(item->'expectedRevision') IS DISTINCT FROM 'number'
-       OR (item->>'expectedRevision')::bigint < 0 THEN
+       OR (item->>'expectedRevision')::numeric <> trunc((item->>'expectedRevision')::numeric)
+       OR (item->>'expectedRevision')::numeric < 0 THEN
       RAISE EXCEPTION '区画の期待変更番号が不正です';
     END IF;
     IF (item->>'expectedRevision')::bigint > 0
