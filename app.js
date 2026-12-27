@@ -750,9 +750,9 @@ async function syncAccountCloudData(userId){
    if(surviving.length)await pushAccountSyncChanges(userId,surviving);
    if(onlineUser?.id!==userId)return;
    if(JSON.stringify(data)!==liveSnapshot){scheduleAccountCloudSync(1000);return}
-   storeAccountCloudData(userId,merged);
    const tail=await fetchAccountSyncChanges(userId,remote.revision);
    if(onlineUser?.id!==userId)return;
+   if(JSON.stringify(data)!==liveSnapshot||hasUnsafeAccountSwitchWork()||document.querySelector('.modal.open')){scheduleAccountCloudSync(1000);return}
    for(const change of tail.changes)applyAccountSyncChange(merged,change,baseline);
    storeAccountCloudData(userId,merged);
    const revision=tail.revision;
