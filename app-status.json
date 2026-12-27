@@ -1,11 +1,10 @@
 {
-  "version": "1.12.122",
+  "version": "1.12.123",
   "maintenance": false,
   "message": "新しいバージョンを確認しました。安全な状態になり次第、自動で更新します。",
   "release_notes": [
-    "グループチャットの新着確認を差分取得に変更し、通信量を削減。",
-    "既読情報とグループ未読件数の重複取得を抑制。"
+    "クラウド学習データの同期応答を更新日時のみに絞り、通信量を削減。"
   ],
   "push_release_version": "",
-  "release_notice_version": "1.12.122"
+  "release_notice_version": "1.12.123"
 }
