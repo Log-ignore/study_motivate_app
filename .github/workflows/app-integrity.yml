@@ -41,12 +41,17 @@ jobs:
           NODE
       - name: CSP修正をコミット
         run: |
-          if ! git diff --quiet -- index.html; then
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            if ! git diff --quiet -- index.html; then
+              echo "::error::PR内のCSPハッシュが一致していません。index.htmlを修正してください。"
+              exit 1
+            fi
+          elif ! git diff --quiet -- index.html; then
             git config user.name 'github-actions[bot]'
             git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
             git add index.html
             git commit -m 'CSPハッシュを自動整合'
-            git push origin "HEAD:${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}"
+            git push origin "HEAD:$GITHUB_REF_NAME"
           fi
       - name: JavaScript・CSP・バージョン整合性を検査
         run: |
