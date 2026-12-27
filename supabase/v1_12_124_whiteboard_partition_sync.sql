@@ -25,6 +25,48 @@ CREATE TABLE IF NOT EXISTS public.group_whiteboard_partitions (
 ALTER TABLE public.group_whiteboard_partitions ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.group_whiteboard_partitions FROM PUBLIC, anon, authenticated;
 
+-- 旧アプリがgroup_whiteboardsを更新した場合だけ、整数番号で新アプリへ変更を知らせます。
+CREATE TABLE IF NOT EXISTS public.group_whiteboard_legacy_revisions (
+  group_id uuid PRIMARY KEY,
+  revision bigint NOT NULL DEFAULT 0 CHECK (revision >= 0)
+);
+ALTER TABLE public.group_whiteboard_legacy_revisions ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.group_whiteboard_legacy_revisions FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.bump_group_whiteboard_legacy_revision()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $
+DECLARE
+  target_group_id uuid;
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    target_group_id := OLD.group_id;
+  ELSE
+    target_group_id := NEW.group_id;
+  END IF;
+
+  INSERT INTO public.group_whiteboard_legacy_revisions (group_id, revision)
+  VALUES (target_group_id, 1)
+  ON CONFLICT (group_id)
+  DO UPDATE SET revision = public.group_whiteboard_legacy_revisions.revision + 1;
+
+  IF TG_OP = 'DELETE' THEN
+    RETURN OLD;
+  END IF;
+  RETURN NEW;
+END;
+$;
+
+REVOKE ALL ON FUNCTION public.bump_group_whiteboard_legacy_revision() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS group_whiteboards_bump_legacy_revision ON public.group_whiteboards;
+CREATE TRIGGER group_whiteboards_bump_legacy_revision
+AFTER INSERT OR UPDATE OR DELETE ON public.group_whiteboards
+FOR EACH ROW
+EXECUTE FUNCTION public.bump_group_whiteboard_legacy_revision();
+
 CREATE OR REPLACE FUNCTION public.get_group_whiteboard_partition_revisions(p_group_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -34,6 +76,7 @@ SET search_path = public, pg_temp
 AS $$
 DECLARE
   result jsonb;
+  legacy_revision bigint;
 BEGIN
   IF auth.uid() IS NULL THEN
     RAISE EXCEPTION 'ログインが必要です';
@@ -57,7 +100,14 @@ BEGIN
   FROM public.group_whiteboard_partitions
   WHERE group_id = p_group_id;
 
-  RETURN result;
+  SELECT revision INTO legacy_revision
+  FROM public.group_whiteboard_legacy_revisions
+  WHERE group_id = p_group_id;
+
+  RETURN jsonb_build_object(
+    'legacy_revision', COALESCE(legacy_revision, 0),
+    'partitions', result
+  );
 END;
 $$;
 
