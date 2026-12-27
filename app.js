@@ -704,6 +704,7 @@ async function initializeAccountCloudData(userId){
  const existing=cloudSyncInitPromises.get(userId);if(existing)return existing;
  const task=(async()=>{
   try{
+   if(!await openAccountSyncDb())throw new Error('端末内の同期状態を保存できないため、差分同期を開始できません。');
    const saved=await readAccountSyncState(userId),baseline=saved?.snapshot&&validBackup(saved.snapshot)?normalizeAccountCloudData(saved.snapshot):defaults();let localBefore=normalizeAccountCloudData(data);const liveSnapshot=JSON.stringify(data);
    const cursor=Number.isSafeInteger(Number(saved?.revision))?Number(saved.revision):0;
    let pending=buildAccountSyncChanges(localBefore,baseline);
@@ -750,7 +751,7 @@ async function initializeAccountCloudData(userId){
    for(const change of tail.changes)applyAccountSyncChange(merged,change,baseline,false,pending);
    storeAccountCloudData(userId,merged);
    const snapshot=JSON.stringify(data);
-   await writeAccountSyncState(userId,tail.revision,snapshot);
+   if(!await writeAccountSyncState(userId,tail.revision,snapshot))throw new Error('端末内の同期状態を保存できませんでした。');
    cloudSyncLastUpdatedAt=String(tail.revision);cloudSyncLastSnapshot=snapshot;cloudSyncReadyUserId=userId;
    clearInterval(cloudSyncPollTimer);
    cloudSyncPollTimer=setInterval(()=>{if(onlineUser?.id===userId&&!document.hidden&&navigator.onLine)pollAccountCloudData(userId).catch(e=>console.warn('変更番号の確認に失敗しました',e))},90000);
@@ -770,6 +771,7 @@ async function syncAccountCloudData(userId){
  if(!navigator.onLine||onlineUser?.id!==userId||cloudSyncReadyUserId!==userId)return;
  if(cloudSyncBusy||cloudBackupBusy){scheduleAccountCloudSync(1000);return}
  if(hasUnsafeAccountSwitchWork()||document.querySelector('.modal.open'))return;
+ if(!await openAccountSyncDb())throw new Error('端末内の同期状態を保存できないため、差分同期を中断しました。');
  cloudSyncBusy=true;
  try{
   for(let attempt=0;attempt<3;attempt++){
@@ -803,7 +805,7 @@ async function syncAccountCloudData(userId){
    storeAccountCloudData(userId,merged);
    const revision=tail.revision;
    const snapshot=JSON.stringify(data);
-   await writeAccountSyncState(userId,revision,snapshot);
+   if(!await writeAccountSyncState(userId,revision,snapshot))throw new Error('端末内の同期状態を保存できませんでした。');
    cloudSyncLastUpdatedAt=String(revision);cloudSyncLastSnapshot=snapshot;
    if(accountSyncStable(localBefore)!==snapshot&&!hasUnsafeAccountSwitchWork()&&!document.querySelector('.modal.open'))renderAll();
    $('cloudStatus')&&($('cloudStatus').textContent='差分同期済み · 変更番号 '+revision);
