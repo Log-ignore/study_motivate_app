@@ -43,102 +43,44 @@ RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp
 DECLARE
   state_revision bigint;
   kind text;
-  old_item jsonb;
   new_item jsonb;
   entity_key text;
   new_map jsonb;
-  settings_payload jsonb;
+  incoming_updated timestamptz;
+  current_updated timestamptz;
 BEGIN
   IF p_data IS NULL OR jsonb_typeof(p_data) <> 'object' THEN RETURN; END IF;
   INSERT INTO public.account_sync_state(user_id) VALUES (p_user_id)
     ON CONFLICT (user_id) DO NOTHING;
   PERFORM 1 FROM public.account_sync_state WHERE user_id = p_user_id FOR UPDATE;
 
+  -- 旧版の全体JSONBからは、更新日時を確認できる追加・編集だけを取り込む。
+  -- 旧版端末の古いスナップショットによる新規データの削除・巻き戻しを防ぐ。
   FOREACH kind IN ARRAY ARRAY['records','materials','tasks','tests'] LOOP
     new_map := '{}'::jsonb;
-    IF kind IN ('records','materials','tasks','tests') THEN
-      IF jsonb_typeof(p_data->kind) = 'array' THEN
-        FOR new_item IN SELECT value FROM jsonb_array_elements(p_data->kind) LOOP
-          entity_key := new_item->>'id';
-          IF entity_key IS NOT NULL AND length(entity_key) BETWEEN 1 AND 160 THEN
-            new_map := new_map || jsonb_build_object(entity_key, new_item);
-          END IF;
-        END LOOP;
-      END IF;
+    IF jsonb_typeof(p_data->kind) = 'array' THEN
+      FOR new_item IN SELECT value FROM jsonb_array_elements(p_data->kind) LOOP
+        entity_key := new_item->>'id';
+        IF entity_key IS NOT NULL AND length(entity_key) BETWEEN 1 AND 160 THEN
+          new_map := new_map || jsonb_build_object(entity_key, new_item);
+        END IF;
+      END LOOP;
     END IF;
-    -- 既存の同期項目と比較することで旧版の削除も検出する。
-    FOR entity_key, old_item IN
-      SELECT entity_id, payload FROM public.account_sync_items
-      WHERE user_id = p_user_id AND entity_type = kind AND NOT deleted
-    LOOP
-      IF NOT (new_map ? entity_key) THEN
-        UPDATE public.account_sync_state SET revision = revision + 1, updated_at = now()
-          WHERE user_id = p_user_id RETURNING revision INTO state_revision;
-        INSERT INTO public.account_sync_items(user_id,entity_type,entity_id,revision,payload,deleted,updated_at)
-          VALUES(p_user_id,kind,entity_key,state_revision,NULL,true,now())
-        ON CONFLICT(user_id,entity_type,entity_id) DO UPDATE SET
-          revision=EXCLUDED.revision,payload=NULL,deleted=true,updated_at=now();
-      END IF;
-    END LOOP;
     FOR entity_key, new_item IN SELECT key, value FROM jsonb_each(new_map) LOOP
-      IF NOT EXISTS (
-        SELECT 1 FROM public.account_sync_items
-        WHERE user_id=p_user_id AND entity_type=kind AND entity_id=entity_key
-          AND NOT deleted AND payload=new_item
-      ) THEN
-        UPDATE public.account_sync_state SET revision=revision+1,updated_at=now()
-          WHERE user_id=p_user_id RETURNING revision INTO state_revision;
-        INSERT INTO public.account_sync_items(user_id,entity_type,entity_id,revision,payload,deleted,updated_at)
-          VALUES(p_user_id,kind,entity_key,state_revision,new_item,false,now())
-        ON CONFLICT(user_id,entity_type,entity_id) DO UPDATE SET
-          revision=EXCLUDED.revision,payload=EXCLUDED.payload,deleted=false,updated_at=now();
+      incoming_updated := NULLIF(COALESCE(new_item->>'updatedAt',new_item->>'updated_at'),'')::timestamptz;
+      SELECT updated_at INTO current_updated FROM public.account_sync_items
+        WHERE user_id=p_user_id AND entity_type=kind AND entity_id=entity_key;
+      IF FOUND AND (incoming_updated IS NULL OR current_updated>=incoming_updated) THEN
+        CONTINUE;
       END IF;
+      UPDATE public.account_sync_state SET revision=revision+1,updated_at=now()
+        WHERE user_id=p_user_id RETURNING revision INTO state_revision;
+      INSERT INTO public.account_sync_items(user_id,entity_type,entity_id,revision,payload,deleted,updated_at)
+        VALUES(p_user_id,kind,entity_key,state_revision,new_item,false,COALESCE(incoming_updated,now()))
+      ON CONFLICT(user_id,entity_type,entity_id) DO UPDATE SET
+        revision=EXCLUDED.revision,payload=EXCLUDED.payload,deleted=false,updated_at=EXCLUDED.updated_at;
     END LOOP;
   END LOOP;
-
-  -- journals は日付等のキー単位で管理する。
-  new_map := CASE WHEN jsonb_typeof(p_data->'journals')='object' THEN p_data->'journals' ELSE '{}'::jsonb END;
-  FOR entity_key, old_item IN
-    SELECT entity_id,payload FROM public.account_sync_items
-    WHERE user_id=p_user_id AND entity_type='journals' AND NOT deleted
-  LOOP
-    IF NOT (new_map ? entity_key) THEN
-      UPDATE public.account_sync_state SET revision=revision+1,updated_at=now()
-        WHERE user_id=p_user_id RETURNING revision INTO state_revision;
-      INSERT INTO public.account_sync_items(user_id,entity_type,entity_id,revision,payload,deleted,updated_at)
-        VALUES(p_user_id,'journals',entity_key,state_revision,NULL,true,now())
-      ON CONFLICT(user_id,entity_type,entity_id) DO UPDATE SET
-        revision=EXCLUDED.revision,payload=NULL,deleted=true,updated_at=now();
-    END IF;
-  END LOOP;
-  FOR entity_key,new_item IN SELECT key,value FROM jsonb_each(new_map) LOOP
-    IF NOT EXISTS (SELECT 1 FROM public.account_sync_items WHERE user_id=p_user_id
-      AND entity_type='journals' AND entity_id=entity_key AND NOT deleted AND payload=jsonb_build_object('value',new_item)) THEN
-      UPDATE public.account_sync_state SET revision=revision+1,updated_at=now()
-        WHERE user_id=p_user_id RETURNING revision INTO state_revision;
-      INSERT INTO public.account_sync_items(user_id,entity_type,entity_id,revision,payload,deleted,updated_at)
-        VALUES(p_user_id,'journals',entity_key,state_revision,jsonb_build_object('value',new_item),false,now())
-      ON CONFLICT(user_id,entity_type,entity_id) DO UPDATE SET
-        revision=EXCLUDED.revision,payload=EXCLUDED.payload,deleted=false,updated_at=now();
-    END IF;
-  END LOOP;
-
-  settings_payload := jsonb_build_object(
-    'settings', COALESCE(p_data->'settings','{}'::jsonb),
-    'subjects', COALESCE(p_data->'subjects','[]'::jsonb),
-    'dailyGoal', COALESCE(p_data->'dailyGoal','60'::jsonb),
-    'weeklyGoal', COALESCE(p_data->'weeklyGoal','10'::jsonb),
-    'bestStreak', COALESCE(p_data->'bestStreak','0'::jsonb)
-  );
-  IF NOT EXISTS (SELECT 1 FROM public.account_sync_items WHERE user_id=p_user_id
-    AND entity_type='settings' AND entity_id='main' AND NOT deleted AND payload=settings_payload) THEN
-    UPDATE public.account_sync_state SET revision=revision+1,updated_at=now()
-      WHERE user_id=p_user_id RETURNING revision INTO state_revision;
-    INSERT INTO public.account_sync_items(user_id,entity_type,entity_id,revision,payload,deleted,updated_at)
-      VALUES(p_user_id,'settings','main',state_revision,settings_payload,false,now())
-    ON CONFLICT(user_id,entity_type,entity_id) DO UPDATE SET
-      revision=EXCLUDED.revision,payload=EXCLUDED.payload,deleted=false,updated_at=now();
-  END IF;
 END;
 $$;
 
