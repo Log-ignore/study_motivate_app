@@ -17,7 +17,7 @@ CREATE TABLE IF NOT EXISTS public.group_whiteboard_partitions (
   CONSTRAINT group_whiteboard_partitions_data_object
     CHECK (jsonb_typeof(partition_data) = 'object'),
   CONSTRAINT group_whiteboard_partitions_data_size
-    CHECK (pg_column_size(partition_data) <= 1048576),
+    CHECK (pg_column_size(partition_data) <= 8388608),
   CONSTRAINT group_whiteboard_partitions_coordinates
     CHECK (abs(partition_x::bigint) <= 100000 AND abs(partition_y::bigint) <= 100000)
 );
@@ -159,8 +159,8 @@ BEGIN
     IF abs(px::bigint) > 100000 OR abs(py::bigint) > 100000 THEN
       RAISE EXCEPTION '区画座標が上限を超えています';
     END IF;
-    IF pg_column_size(pdata) > 1048576 THEN
-      RAISE EXCEPTION '区画データは1MiB以下にしてください';
+    IF pg_column_size(pdata) > 8388608 THEN
+      RAISE EXCEPTION '区画データは8MiB以下にしてください';
     END IF;
     IF jsonb_typeof(pdata->'notes') IS DISTINCT FROM 'array'
        OR jsonb_typeof(pdata->'strokes') IS DISTINCT FROM 'array' THEN
@@ -209,6 +209,14 @@ BEGIN
 
     result := result || jsonb_build_array(saved);
   END LOOP;
+
+  IF (
+    SELECT COALESCE(sum(pg_column_size(partition_data)), 0)
+    FROM public.group_whiteboard_partitions
+    WHERE group_id = p_group_id
+  ) > 8388608 THEN
+    RAISE EXCEPTION '共有ホワイトボード全体の保存上限（8MiB）を超えています';
+  END IF;
 
   RETURN result;
 END;
