@@ -640,7 +640,7 @@ function applyAccountSyncChange(target,change,baseline,forceLocal=false){
   const list=Array.isArray(target[kind])?target[kind]:[],baseList=Array.isArray(baseline?.[kind])?baseline[kind]:[],index=list.findIndex(x=>x?.id===id),local=index>=0?list[index]:null,base=baseList.find(x=>x?.id===id)||null;
   const locallyChanged=accountSyncStable(local)!==accountSyncStable(base);
   const localTime=Date.parse(local?.updatedAt||local?.updated_at||'')||0;
-  if(locallyChanged&&localTime>remoteTime)return;
+  if(!forceLocal&&locallyChanged&&localTime>remoteTime)return;
   if(change.deleted){if(index>=0)list.splice(index,1)}
   else if(index>=0)list[index]=change.payload;else list.push(change.payload);
   target[kind]=list;return;
@@ -660,12 +660,12 @@ async function fetchAccountSyncChanges(userId,sinceRevision){
  let cursor=Math.max(0,Number(sinceRevision)||0),all=[],serverRevision=cursor;
  for(let page=0;page<100;page++){
   if(onlineUser?.id!==userId)throw new Error('アカウントが切り替わりました。');
-  const result=await sbRpc('get_account_sync_changes',{p_since_revision:cursor,p_limit:1000});
+  const result=await sbRpc('get_account_sync_changes',{p_since_revision:cursor,p_limit:200});
   if(onlineUser?.id!==userId)throw new Error('アカウントが切り替わりました。');
   const rows=Array.isArray(result?.changes)?result.changes:[];
   serverRevision=Math.max(serverRevision,Number(result?.revision)||0);
   all.push(...rows);
-  if(rows.length<1000){cursor=serverRevision;break}
+  if(rows.length<200{cursor=serverRevision;break}
   const next=Math.max(...rows.map(x=>Number(x.revision)||0));
   if(next<=cursor)throw new Error('同期変更番号が進まないため処理を中断しました。');
   cursor=next;
