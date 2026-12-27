@@ -176,7 +176,7 @@ DECLARE v_revision bigint;
 DECLARE v_changes jsonb;
 BEGIN
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'ログインが必要です'; END IF;
-  IF p_since_revision IS NULL OR p_since_revision<0 OR p_limit IS NULL OR p_limit<1 OR p_limit>1000 THEN
+  IF p_since_revision IS NULL OR p_since_revision<0 OR p_limit IS NULL OR p_limit<1 OR p_limit>200 THEN
     RAISE EXCEPTION '同期カーソルまたは取得件数が不正です';
   END IF;
   SELECT revision INTO v_revision FROM public.account_sync_state WHERE user_id=auth.uid();
@@ -230,7 +230,7 @@ BEGIN
        OR (v_type='settings' AND v_id<>'main')
        OR (v_deleted AND v_payload IS NOT NULL AND v_payload<>'null'::jsonb)
        OR (NOT v_deleted AND jsonb_typeof(v_payload) IS DISTINCT FROM 'object')
-       OR pg_column_size(COALESCE(v_payload,'null'::jsonb))>500000 THEN
+       OR pg_column_size(COALESCE(v_payload,'null'::jsonb))>2097152 THEN
       RAISE EXCEPTION '同期差分の形式が不正です';
     END IF;
     v_updated:=COALESCE(NULLIF(item->>'updated_at','')::timestamptz,now());
