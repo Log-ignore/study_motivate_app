@@ -663,14 +663,14 @@ function applyAccountSyncChange(target,change,baseline,forceLocal=false,pendingC
 }
 async function fetchAccountSyncChanges(userId,sinceRevision){
  let cursor=Math.max(0,Number(sinceRevision)||0),all=[],serverRevision=cursor;
- for(let page=0;page<100;page++){
+ for(let page=0;page<250;page++){
   if(onlineUser?.id!==userId)throw new Error('アカウントが切り替わりました。');
-  const result=await sbRpc('get_account_sync_changes',{p_since_revision:cursor,p_limit:200});
+  const result=await sbRpc('get_account_sync_changes',{p_since_revision:cursor,p_limit:500});
   if(onlineUser?.id!==userId)throw new Error('アカウントが切り替わりました。');
   const rows=Array.isArray(result?.changes)?result.changes:[];
   serverRevision=Math.max(serverRevision,Number(result?.revision)||0);
   all.push(...rows);
-  if(rows.length<200){cursor=serverRevision;break}
+  if(rows.length<500{cursor=serverRevision;break}
   const next=Math.max(...rows.map(x=>Number(x.revision)||0));
   if(next<=cursor)throw new Error('同期変更番号が進まないため処理を中断しました。');
   cursor=next;
@@ -695,11 +695,20 @@ async function initializeAccountCloudData(userId){
  const existing=cloudSyncInitPromises.get(userId);if(existing)return existing;
  const task=(async()=>{
   try{
-   const saved=await readAccountSyncState(userId),baseline=saved?.snapshot&&validBackup(saved.snapshot)?normalizeAccountCloudData(saved.snapshot):defaults(),localBefore=normalizeAccountCloudData(data),liveSnapshot=JSON.stringify(data);
+   const saved=await readAccountSyncState(userId),baseline=saved?.snapshot&&validBackup(saved.snapshot)?normalizeAccountCloudData(saved.snapshot):defaults();let localBefore=normalizeAccountCloudData(data);const liveSnapshot=JSON.stringify(data);
    const cursor=Number.isSafeInteger(Number(saved?.revision))?Number(saved.revision):0;
    let pending=buildAccountSyncChanges(localBefore,baseline);
    const remote=await fetchAccountSyncChanges(userId,cursor);
    if(onlineUser?.id!==userId)return false;
+   if(!saved&&cursor===0&&remote.revision===0&&!remote.changes.length){
+    const legacy=await fetchAccountCloudRow(userId);
+    if(onlineUser?.id!==userId)return false;
+    if(legacy?.data&&validBackup(legacy.data)){
+     const legacyData=normalizeAccountCloudData(legacy.data);
+     localBefore=accountDataHasContent(localBefore)?normalizeAccountCloudData(mergeAccountCloudData(localBefore,legacyData)):legacyData;
+     pending=buildAccountSyncChanges(localBefore,defaults());
+    }
+   }
    if(JSON.stringify(data)!==liveSnapshot){
     setTimeout(()=>{if(onlineUser?.id===userId)initializeAccountCloudData(userId).catch(e=>console.warn('差分同期の初期化を再試行できませんでした',e))},1200);
     return false;
