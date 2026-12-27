@@ -628,6 +628,7 @@ async function writeAccountSyncState(userId,revision,snapshot){
  return new Promise(resolve=>{try{const tx=db.transaction('states','readwrite');tx.objectStore('states').put({userId,revision:Number.isSafeInteger(Number(revision))?Number(revision):0,snapshot,savedAt:Date.now()});tx.oncomplete=()=>resolve(true);tx.onerror=tx.onabort=()=>resolve(false)}catch(e){resolve(false)}});
 }
 function accountSyncStable(value){return JSON.stringify(value??null)}
+function hasValidLocalAccountSnapshot(){try{const raw=localStorage.getItem(dataStorageKey());return !!raw&&validBackup(JSON.parse(raw))}catch(e){return false}}
 function accountSyncSettings(value){return {settings:value?.settings||{},subjects:value?.subjects||[],dailyGoal:value?.dailyGoal??60,weeklyGoal:value?.weeklyGoal??10,bestStreak:value?.bestStreak??0}}
 function buildAccountSyncChanges(current,baseline){
  const changes=[],now=new Date().toISOString();
@@ -705,7 +706,7 @@ async function initializeAccountCloudData(userId){
  const task=(async()=>{
   try{
    if(!await openAccountSyncDb())throw new Error('端末内の同期状態を保存できないため、差分同期を開始できません。');
-   const saved=await readAccountSyncState(userId),hasSavedState=!!(saved?.snapshot&&validBackup(saved.snapshot)),baseline=hasSavedState?normalizeAccountCloudData(saved.snapshot):defaults();let localBefore=normalizeAccountCloudData(data);const liveSnapshot=JSON.stringify(data);
+   const saved=await readAccountSyncState(userId),hasSavedState=!!(saved?.snapshot&&validBackup(saved.snapshot)),baseline=hasSavedState?normalizeAccountCloudData(saved.snapshot):defaults();let localBefore=hasValidLocalAccountSnapshot()?normalizeAccountCloudData(data):(hasSavedState?baseline:normalizeAccountCloudData(data));const liveSnapshot=JSON.stringify(data);
    const cursor=Number.isSafeInteger(Number(saved?.revision))?Number(saved.revision):0;
    let pending=buildAccountSyncChanges(localBefore,baseline);
    const remote=await fetchAccountSyncChanges(userId,cursor);
