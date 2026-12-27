@@ -639,7 +639,8 @@ function applyAccountSyncChange(target,change,baseline,forceLocal=false,pendingC
  if(['records','materials','tasks','tests'].includes(kind)){
   const list=Array.isArray(target[kind])?target[kind]:[],baseList=Array.isArray(baseline?.[kind])?baseline[kind]:[],index=list.findIndex(x=>x?.id===id),local=index>=0?list[index]:null,base=baseList.find(x=>x?.id===id)||null;
   const locallyChanged=accountSyncStable(local)!==accountSyncStable(base);
-  const localTime=Date.parse(local?.updatedAt||local?.updated_at||'')||0;
+  const pending=pendingChanges?.find(x=>x.entity_type===kind&&x.entity_id===id);
+  const localTime=Math.max(Date.parse(local?.updatedAt||local?.updated_at||'')||0,Date.parse(pending?.updated_at||'')||0);
   if(locallyChanged&&localTime>remoteTime)return;
   if(change.deleted){if(index>=0)list.splice(index,1)}
   else if(index>=0)list[index]=change.payload;else list.push(change.payload);
