@@ -33,6 +33,7 @@ AS $function$
     SELECT DISTINCT ids.user_id
     FROM unnest(COALESCE(p_user_ids, '{}'::uuid[])) AS ids(user_id)
     WHERE cardinality(COALESCE(p_user_ids, '{}'::uuid[])) <= 500
+      AND cardinality(COALESCE(p_known_online_ids, '{}'::uuid[])) <= 500
   ),
   visible AS (
     SELECT r.user_id,
