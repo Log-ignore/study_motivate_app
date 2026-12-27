@@ -143,8 +143,11 @@ BEGIN
        OR jsonb_typeof(known_item->'revision') IS DISTINCT FROM 'number'
        OR (known_item->>'x')::numeric <> trunc((known_item->>'x')::numeric)
        OR (known_item->>'y')::numeric <> trunc((known_item->>'y')::numeric)
+       OR abs((known_item->>'x')::numeric) > 100000
+       OR abs((known_item->>'y')::numeric) > 100000
        OR (known_item->>'revision')::numeric <> trunc((known_item->>'revision')::numeric)
-       OR (known_item->>'revision')::numeric < 0 THEN
+       OR (known_item->>'revision')::numeric < 0
+       OR (known_item->>'revision')::numeric > 9223372036854775807 THEN
       RAISE EXCEPTION '既知の変更番号に不正な値があります';
     END IF;
   END LOOP;
