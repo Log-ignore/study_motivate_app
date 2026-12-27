@@ -46,9 +46,7 @@ DECLARE
   old_item jsonb;
   new_item jsonb;
   entity_key text;
-  old_map jsonb;
   new_map jsonb;
-  journal_key text;
   settings_payload jsonb;
 BEGIN
   IF p_data IS NULL OR jsonb_typeof(p_data) <> 'object' THEN RETURN; END IF;
@@ -57,7 +55,6 @@ BEGIN
   PERFORM 1 FROM public.account_sync_state WHERE user_id = p_user_id FOR UPDATE;
 
   FOREACH kind IN ARRAY ARRAY['records','materials','tasks','tests'] LOOP
-    old_map := '{}'::jsonb;
     new_map := '{}'::jsonb;
     IF kind IN ('records','materials','tasks','tests') THEN
       IF jsonb_typeof(p_data->kind) = 'array' THEN
@@ -116,11 +113,11 @@ BEGIN
   END LOOP;
   FOR entity_key,new_item IN SELECT key,value FROM jsonb_each(new_map) LOOP
     IF NOT EXISTS (SELECT 1 FROM public.account_sync_items WHERE user_id=p_user_id
-      AND entity_type='journals' AND entity_id=entity_key AND NOT deleted AND payload=new_item) THEN
+      AND entity_type='journals' AND entity_id=entity_key AND NOT deleted AND payload=jsonb_build_object('value',new_item)) THEN
       UPDATE public.account_sync_state SET revision=revision+1,updated_at=now()
         WHERE user_id=p_user_id RETURNING revision INTO state_revision;
       INSERT INTO public.account_sync_items(user_id,entity_type,entity_id,revision,payload,deleted,updated_at)
-        VALUES(p_user_id,'journals',entity_key,state_revision,new_item,false,now())
+        VALUES(p_user_id,'journals',entity_key,state_revision,jsonb_build_object('value',new_item),false,now())
       ON CONFLICT(user_id,entity_type,entity_id) DO UPDATE SET
         revision=EXCLUDED.revision,payload=EXCLUDED.payload,deleted=false,updated_at=now();
     END IF;
@@ -215,7 +212,10 @@ DECLARE current_deleted boolean;
 DECLARE current_updated timestamptz;
 BEGIN
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'ログインが必要です'; END IF;
-  IF jsonb_typeof(p_changes) IS DISTINCT FROM 'array' OR jsonb_array_length(p_changes)>200 THEN
+  IF jsonb_typeof(p_changes) IS DISTINCT FROM 'array' THEN
+    RAISE EXCEPTION '同期差分は配列で指定してください';
+  END IF;
+  IF jsonb_array_length(p_changes)>200 THEN
     RAISE EXCEPTION '同期差分は200件以内で指定してください';
   END IF;
   INSERT INTO public.account_sync_state(user_id) VALUES(auth.uid())
@@ -225,7 +225,7 @@ BEGIN
     v_type:=item->>'entity_type'; v_id:=item->>'entity_id';
     v_deleted:=COALESCE((item->>'deleted')::boolean,false);
     v_payload:=item->'payload';
-    IF v_type NOT IN ('records','materials','tasks','tests','journals','settings')
+    IF v_type IS NULL OR v_type NOT IN ('records','materials','tasks','tests','journals','settings')
        OR v_id IS NULL OR length(v_id)<1 OR length(v_id)>160
        OR (v_type='settings' AND v_id<>'main')
        OR (v_deleted AND v_payload IS NOT NULL AND v_payload<>'null'::jsonb)
