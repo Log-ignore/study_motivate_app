@@ -634,25 +634,29 @@ function buildAccountSyncChanges(current,baseline){
  if(accountSyncStable(accountSyncSettings(current))!==accountSyncStable(accountSyncSettings(baseline)))changes.push({entity_type:'settings',entity_id:'main',payload:accountSyncSettings(current),deleted:false,updated_at:now});
  return changes;
 }
-function applyAccountSyncChange(target,change,baseline,forceLocal=false){
+function applyAccountSyncChange(target,change,baseline,forceLocal=false,pendingChanges=null){
  const kind=change.entity_type,id=change.entity_id,remoteTime=Date.parse(change.updated_at||'')||0;
  if(['records','materials','tasks','tests'].includes(kind)){
   const list=Array.isArray(target[kind])?target[kind]:[],baseList=Array.isArray(baseline?.[kind])?baseline[kind]:[],index=list.findIndex(x=>x?.id===id),local=index>=0?list[index]:null,base=baseList.find(x=>x?.id===id)||null;
   const locallyChanged=accountSyncStable(local)!==accountSyncStable(base);
   const localTime=Date.parse(local?.updatedAt||local?.updated_at||'')||0;
-  if(!forceLocal&&locallyChanged&&localTime>remoteTime)return;
+  if(locallyChanged&&localTime>remoteTime)return;
   if(change.deleted){if(index>=0)list.splice(index,1)}
   else if(index>=0)list[index]=change.payload;else list.push(change.payload);
   target[kind]=list;return;
  }
  if(kind==='journals'){
   const current=target.journals&&typeof target.journals==='object'?target.journals:{},base=baseline?.journals&&typeof baseline.journals==='object'?baseline.journals:{};
-  if(accountSyncStable(current[id])!==accountSyncStable(base[id]))return;
+  const pending=pendingChanges?.find(x=>x.entity_type==='journals'&&x.entity_id===id);
+  if(!forceLocal&&pending&&Date.parse(pending.updated_at||'')>remoteTime)return;
+  if(!forceLocal&&!pending&&accountSyncStable(current[id])!==accountSyncStable(base[id]))return;
   if(change.deleted)delete current[id];else current[id]=change.payload?.value;
   target.journals=current;return;
  }
  if(kind==='settings'){
-  if(!forceLocal&&accountSyncStable(accountSyncSettings(target))!==accountSyncStable(accountSyncSettings(baseline)))return;
+  const pending=pendingChanges?.find(x=>x.entity_type==='settings'&&x.entity_id==='main');
+  if(!forceLocal&&pending&&Date.parse(pending.updated_at||'')>remoteTime)return;
+  if(!forceLocal&&!pending&&accountSyncStable(accountSyncSettings(target))!==accountSyncStable(accountSyncSettings(baseline)))return;
   if(!change.deleted&&change.payload){target.settings=change.payload.settings||{};target.subjects=Array.isArray(change.payload.subjects)?[...new Set(change.payload.subjects)]:target.subjects;target.dailyGoal=Number(change.payload.dailyGoal)||60;target.weeklyGoal=Number(change.payload.weeklyGoal)||10;target.bestStreak=Number(change.payload.bestStreak)||0}
  }
 }
@@ -734,8 +738,8 @@ async function syncAccountCloudData(userId){
    if(onlineUser?.id!==userId)return;
    if(JSON.stringify(data)!==liveSnapshot||hasUnsafeAccountSwitchWork()||document.querySelector('.modal.open')){scheduleAccountCloudSync(1000);return}
    const merged=normalizeAccountCloudData(JSON.parse(JSON.stringify(localBefore)));
-   for(const change of remote.changes)applyAccountSyncChange(merged,change,baseline);
-   for(const change of localChanges)applyAccountSyncChange(merged,change,baseline,true);
+   for(const change of remote.changes)applyAccountSyncChange(merged,change,baseline,false,localChanges);
+   for(const change of localChanges){const remoteChange=[...remote.changes].reverse().find(x=>x.entity_type===change.entity_type&&x.entity_id===change.entity_id);if(remoteChange&&Date.parse(remoteChange.updated_at||'')>Date.parse(change.updated_at||''))continue;applyAccountSyncChange(merged,change,baseline,true,localChanges)}
    const surviving=[];
    for(const change of localChanges){
     const kind=change.entity_type,id=change.entity_id;
