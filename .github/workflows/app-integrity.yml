@@ -51,6 +51,10 @@ jobs:
             git commit -m 'CSPハッシュを自動整合'
             git push origin "HEAD:${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}"
           fi
+      - name: JavaScript構文検査
+        run: |
+          node --check app.js
+          node --check sw.js
       - name: JavaScript・CSP・バージョン整合性を検査
         run: |
           node --input-type=module <<'NODE'
