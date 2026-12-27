@@ -707,7 +707,7 @@ async function initializeAccountCloudData(userId){
   try{
    if(!await openAccountSyncDb())throw new Error('端末内の同期状態を保存できないため、差分同期を開始できません。');
    const saved=await readAccountSyncState(userId),hasSavedState=!!(saved?.snapshot&&validBackup(saved.snapshot)),baseline=hasSavedState?normalizeAccountCloudData(saved.snapshot):defaults();let localBefore=hasValidLocalAccountSnapshot()?normalizeAccountCloudData(data):(hasSavedState?baseline:normalizeAccountCloudData(data));const liveSnapshot=JSON.stringify(data);
-   const cursor=Number.isSafeInteger(Number(saved?.revision))?Number(saved.revision):0;
+   const cursor=hasSavedState&&Number.isSafeInteger(Number(saved?.revision))?Number(saved.revision):0;
    let pending=buildAccountSyncChanges(localBefore,baseline);
    const remote=await fetchAccountSyncChanges(userId,cursor);
    if(onlineUser?.id!==userId)return false;
