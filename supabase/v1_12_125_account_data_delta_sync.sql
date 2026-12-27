@@ -266,14 +266,6 @@ GRANT EXECUTE ON FUNCTION public.get_account_sync_revision() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_account_sync_changes(bigint,integer) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.apply_account_sync_changes(jsonb) TO authenticated;
 
--- 既存クラウドデータを一度だけ同期項目へ移行する。既存行は変更・削除しない。
-DO $$
-DECLARE r record;
-BEGIN
-  FOR r IN SELECT user_id,data FROM public.user_data LOOP
-    PERFORM public.account_sync_import_legacy(r.user_id,r.data);
-  END LOOP;
-END;
-$$;
+-- 既存JSONBは各アカウントの初回同期時に一度だけ読み込み、差分項目へ移行する。
 
 COMMIT;
