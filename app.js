@@ -670,7 +670,7 @@ async function fetchAccountSyncChanges(userId,sinceRevision){
   const rows=Array.isArray(result?.changes)?result.changes:[];
   serverRevision=Math.max(serverRevision,Number(result?.revision)||0);
   all.push(...rows);
-  if(rows.length<200{cursor=serverRevision;break}
+  if(rows.length<200){cursor=serverRevision;break}
   const next=Math.max(...rows.map(x=>Number(x.revision)||0));
   if(next<=cursor)throw new Error('同期変更番号が進まないため処理を中断しました。');
   cursor=next;
