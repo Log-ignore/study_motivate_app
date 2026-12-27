@@ -171,6 +171,16 @@ BEGIN
        OR (item->>'expectedRevision')::bigint < 0 THEN
       RAISE EXCEPTION '区画の期待変更番号が不正です';
     END IF;
+    IF (item->>'expectedRevision')::bigint > 0
+       AND NOT EXISTS (
+         SELECT 1 FROM public.group_whiteboard_partitions
+         WHERE group_id = p_group_id
+           AND partition_x = px
+           AND partition_y = py
+       ) THEN
+      RAISE EXCEPTION '区画が削除または初期化されています。最新データを再取得してください'
+        USING ERRCODE = '40001';
+    END IF;
 
     INSERT INTO public.group_whiteboard_partitions (
       group_id, partition_x, partition_y, revision,
