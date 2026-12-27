@@ -634,7 +634,7 @@ function buildAccountSyncChanges(current,baseline){
  if(accountSyncStable(accountSyncSettings(current))!==accountSyncStable(accountSyncSettings(baseline)))changes.push({entity_type:'settings',entity_id:'main',payload:accountSyncSettings(current),deleted:false,updated_at:now});
  return changes;
 }
-function applyAccountSyncChange(target,change,baseline){
+function applyAccountSyncChange(target,change,baseline,forceLocal=false){
  const kind=change.entity_type,id=change.entity_id,remoteTime=Date.parse(change.updated_at||'')||0;
  if(['records','materials','tasks','tests'].includes(kind)){
   const list=Array.isArray(target[kind])?target[kind]:[],baseList=Array.isArray(baseline?.[kind])?baseline[kind]:[],index=list.findIndex(x=>x?.id===id),local=index>=0?list[index]:null,base=baseList.find(x=>x?.id===id)||null;
@@ -652,7 +652,7 @@ function applyAccountSyncChange(target,change,baseline){
   target.journals=current;return;
  }
  if(kind==='settings'){
-  if(accountSyncStable(accountSyncSettings(target))!==accountSyncStable(accountSyncSettings(baseline)))return;
+  if(!forceLocal&&accountSyncStable(accountSyncSettings(target))!==accountSyncStable(accountSyncSettings(baseline)))return;
   if(!change.deleted&&change.payload){target.settings=change.payload.settings||{};target.subjects=Array.isArray(change.payload.subjects)?[...new Set(change.payload.subjects)]:target.subjects;target.dailyGoal=Number(change.payload.dailyGoal)||60;target.weeklyGoal=Number(change.payload.weeklyGoal)||10;target.bestStreak=Number(change.payload.bestStreak)||0}
  }
 }
@@ -735,7 +735,7 @@ async function syncAccountCloudData(userId){
    if(JSON.stringify(data)!==liveSnapshot||hasUnsafeAccountSwitchWork()||document.querySelector('.modal.open')){scheduleAccountCloudSync(1000);return}
    const merged=normalizeAccountCloudData(JSON.parse(JSON.stringify(localBefore)));
    for(const change of remote.changes)applyAccountSyncChange(merged,change,baseline);
-   for(const change of localChanges)applyAccountSyncChange(merged,change,baseline);
+   for(const change of localChanges)applyAccountSyncChange(merged,change,baseline,true);
    const surviving=[];
    for(const change of localChanges){
     const kind=change.entity_type,id=change.entity_id;
@@ -751,9 +751,11 @@ async function syncAccountCloudData(userId){
    if(onlineUser?.id!==userId)return;
    if(JSON.stringify(data)!==liveSnapshot){scheduleAccountCloudSync(1000);return}
    storeAccountCloudData(userId,merged);
-   const latestRevision=await sbRpc('get_account_sync_revision',{});
+   const tail=await fetchAccountSyncChanges(userId,remote.revision);
    if(onlineUser?.id!==userId)return;
-   const revision=Math.max(remote.revision,Number(latestRevision)||0);
+   for(const change of tail.changes)applyAccountSyncChange(merged,change,baseline);
+   storeAccountCloudData(userId,merged);
+   const revision=tail.revision;
    const snapshot=JSON.stringify(data);
    await writeAccountSyncState(userId,revision,snapshot);
    cloudSyncLastUpdatedAt=String(revision);cloudSyncLastSnapshot=snapshot;
