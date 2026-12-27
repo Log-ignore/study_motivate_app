@@ -135,7 +135,7 @@ BEGIN
   IF NOT public.is_group_member(auth.uid(), p_group_id) THEN
     RAISE EXCEPTION 'グループへのアクセス権がありません';
   END IF;
-  IF jsonb_typeof(p_partitions) <> 'array' THEN
+  IF jsonb_typeof(p_partitions) IS DISTINCT FROM 'array' THEN
     RAISE EXCEPTION '区画データは配列で指定してください';
   END IF;
 
@@ -146,9 +146,9 @@ BEGIN
       RAISE EXCEPTION '一度に保存できる区画は64個までです';
     END IF;
     IF jsonb_typeof(item) <> 'object'
-       OR jsonb_typeof(item->'x') <> 'number'
-       OR jsonb_typeof(item->'y') <> 'number'
-       OR jsonb_typeof(item->'data') <> 'object' THEN
+       OR jsonb_typeof(item->'x') IS DISTINCT FROM 'number'
+       OR jsonb_typeof(item->'y') IS DISTINCT FROM 'number'
+       OR jsonb_typeof(item->'data') IS DISTINCT FROM 'object' THEN
       RAISE EXCEPTION '区画データの形式が不正です';
     END IF;
 
@@ -162,12 +162,12 @@ BEGIN
     IF pg_column_size(pdata) > 1048576 THEN
       RAISE EXCEPTION '区画データは1MiB以下にしてください';
     END IF;
-    IF jsonb_typeof(pdata->'notes') <> 'array'
-       OR jsonb_typeof(pdata->'strokes') <> 'array' THEN
+    IF jsonb_typeof(pdata->'notes') IS DISTINCT FROM 'array'
+       OR jsonb_typeof(pdata->'strokes') IS DISTINCT FROM 'array' THEN
       RAISE EXCEPTION '区画データにnotes/strokes配列が必要です';
     END IF;
 
-    IF jsonb_typeof(item->'expectedRevision') <> 'number'
+    IF jsonb_typeof(item->'expectedRevision') IS DISTINCT FROM 'number'
        OR (item->>'expectedRevision')::bigint < 0 THEN
       RAISE EXCEPTION '区画の期待変更番号が不正です';
     END IF;
