@@ -701,10 +701,10 @@ async function initializeAccountCloudData(userId){
    const remote=await fetchAccountSyncChanges(userId,cursor);
    if(onlineUser?.id!==userId)return false;
    const merged=normalizeAccountCloudData(JSON.parse(JSON.stringify(localBefore)));
-   for(const change of remote.changes)applyAccountSyncChange(merged,change,baseline);
+   for(const change of remote.changes)applyAccountSyncChange(merged,change,baseline,false,pending);
    if(pending.length){
     const pendingMap=new Map(pending.map(x=>[x.entity_type+'\u0000'+x.entity_id,x]));
-    for(const change of pendingMap.values())applyAccountSyncChange(merged,change,baseline);
+    for(const change of pendingMap.values())applyAccountSyncChange(merged,change,baseline,true,pending);
    }
    if(onlineUser?.id!==userId)return false;
    storeAccountCloudData(userId,merged);
