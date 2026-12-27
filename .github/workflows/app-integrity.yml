@@ -32,10 +32,10 @@ jobs:
           import { createHash } from 'node:crypto';
           const path = 'index.html';
           const html = readFileSync(path, 'utf8');
-          const scripts = [...html.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)].map(x => x[1]).filter(x => x.trim().length > 0);
+          const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].map(x => x[1]).filter(x => x.trim().length > 0);
           if (scripts.length !== 2) throw new Error('インラインJavaScriptの本数が想定外です: ' + scripts.length);
           const hashes = scripts.map(code => "'sha256-" + createHash('sha256').update(code, 'utf8').digest('base64') + "'");
-          const next = html.replace(/(script-src\\s+)[^;]+/, (_, prefix) => prefix + hashes.join(' '));
+          const next = html.replace(/(script-src\s+)[^;]+/, (_, prefix) => prefix + hashes.join(' '));
           if (next === html) console.log('CSPハッシュは既に一致しています。');
           else { writeFileSync(path, next); console.log('CSPハッシュを再計算して更新しました。', hashes.join(' ')); }
           NODE
