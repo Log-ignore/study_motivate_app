@@ -3,7 +3,7 @@ permissions:
   contents: write
 on:
   push:
-    branches: [main]
+    branches: [main, 'feat/integer-diff-sync-v1.12.124']
     paths:
       - 'index.html'
       - 'sw.js'
