@@ -704,7 +704,11 @@ async function initializeAccountCloudData(userId){
    for(const change of remote.changes)applyAccountSyncChange(merged,change,baseline,false,pending);
    if(pending.length){
     const pendingMap=new Map(pending.map(x=>[x.entity_type+'\u0000'+x.entity_id,x]));
-    for(const change of pendingMap.values())applyAccountSyncChange(merged,change,baseline,true,pending);
+    for(const change of pendingMap.values()){
+     const remoteChange=[...remote.changes].reverse().find(x=>x.entity_type===change.entity_type&&x.entity_id===change.entity_id);
+     if(remoteChange&&Date.parse(remoteChange.updated_at||'')>Date.parse(change.updated_at||''))continue;
+     applyAccountSyncChange(merged,change,baseline,true,pending);
+    }
    }
    if(onlineUser?.id!==userId)return false;
    storeAccountCloudData(userId,merged);
@@ -758,7 +762,7 @@ async function syncAccountCloudData(userId){
    const tail=await fetchAccountSyncChanges(userId,remote.revision);
    if(onlineUser?.id!==userId)return;
    if(JSON.stringify(data)!==liveSnapshot||hasUnsafeAccountSwitchWork()||document.querySelector('.modal.open')){scheduleAccountCloudSync(1000);return}
-   for(const change of tail.changes)applyAccountSyncChange(merged,change,baseline);
+   for(const change of tail.changes)applyAccountSyncChange(merged,change,baseline,false,localChanges);
    storeAccountCloudData(userId,merged);
    const revision=tail.revision;
    const snapshot=JSON.stringify(data);
