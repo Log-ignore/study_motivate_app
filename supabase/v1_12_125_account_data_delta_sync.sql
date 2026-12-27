@@ -27,75 +27,7 @@ CREATE INDEX IF NOT EXISTS account_sync_items_revision_idx
 ALTER TABLE public.account_sync_items ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.account_sync_items FROM PUBLIC, anon, authenticated;
 
--- 旧形式 user_data.data を差分テーブルへ取り込む。削除も tombstone として記録する。
-CREATE OR REPLACE FUNCTION public.account_sync_import_legacy(p_user_id uuid, p_data jsonb)
-RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
-DECLARE
-  state_revision bigint;
-  kind text;
-  new_item jsonb;
-  entity_key text;
-  new_map jsonb;
-  incoming_updated timestamptz;
-  current_updated timestamptz;
-BEGIN
-  IF p_data IS NULL OR jsonb_typeof(p_data) <> 'object' THEN RETURN; END IF;
-  INSERT INTO public.account_sync_state(user_id) VALUES (p_user_id)
-    ON CONFLICT (user_id) DO NOTHING;
-  PERFORM 1 FROM public.account_sync_state WHERE user_id = p_user_id FOR UPDATE;
-
-  -- 旧版の全体JSONBからは、更新日時を確認できる追加・編集だけを取り込む。
-  -- 旧版端末の古いスナップショットによる新規データの削除・巻き戻しを防ぐ。
-  FOREACH kind IN ARRAY ARRAY['records','materials','tasks','tests'] LOOP
-    new_map := '{}'::jsonb;
-    IF jsonb_typeof(p_data->kind) = 'array' THEN
-      FOR new_item IN SELECT value FROM jsonb_array_elements(p_data->kind) LOOP
-        entity_key := new_item->>'id';
-        IF entity_key IS NOT NULL AND length(entity_key) BETWEEN 1 AND 160 THEN
-          new_map := new_map || jsonb_build_object(entity_key, new_item);
-        END IF;
-      END LOOP;
-    END IF;
-    FOR entity_key, new_item IN SELECT key, value FROM jsonb_each(new_map) LOOP
-      incoming_updated := NULL;
-      BEGIN
-        incoming_updated := NULLIF(COALESCE(new_item->>'updatedAt',new_item->>'updated_at'),'')::timestamptz;
-      EXCEPTION WHEN others THEN
-        incoming_updated := NULL;
-      END;
-      SELECT updated_at INTO current_updated FROM public.account_sync_items
-        WHERE user_id=p_user_id AND entity_type=kind AND entity_id=entity_key;
-      IF FOUND AND (incoming_updated IS NULL OR current_updated>=incoming_updated) THEN
-        CONTINUE;
-      END IF;
-      UPDATE public.account_sync_state SET revision=revision+1,updated_at=now()
-        WHERE user_id=p_user_id RETURNING revision INTO state_revision;
-      INSERT INTO public.account_sync_items(user_id,entity_type,entity_id,revision,payload,deleted,updated_at)
-        VALUES(p_user_id,kind,entity_key,state_revision,new_item,false,COALESCE(incoming_updated,now()))
-      ON CONFLICT(user_id,entity_type,entity_id) DO UPDATE SET
-        revision=EXCLUDED.revision,payload=EXCLUDED.payload,deleted=false,updated_at=EXCLUDED.updated_at;
-    END LOOP;
-  END LOOP;
-END;
-$$;
-
-CREATE OR REPLACE FUNCTION public.account_sync_legacy_trigger()
-RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
-BEGIN
-  IF TG_OP='DELETE' THEN
-    RETURN OLD;
-  END IF;
-  IF TG_OP='UPDATE' AND NEW.data IS NOT DISTINCT FROM OLD.data THEN
-    RETURN NEW;
-  END IF;
-  PERFORM public.account_sync_import_legacy(NEW.user_id,NEW.data);
-  RETURN NEW;
-END;
-$$;
-DROP TRIGGER IF EXISTS user_data_account_sync_import ON public.user_data;
-CREATE TRIGGER user_data_account_sync_import
-AFTER INSERT OR UPDATE OF data ON public.user_data
-FOR EACH ROW EXECUTE FUNCTION public.account_sync_legacy_trigger();
+-- 旧JSONBは新端末の初回ログイン時にアプリ側で一度だけ読み込み、差分項目へ移行する。
 
 CREATE OR REPLACE FUNCTION public.get_account_sync_revision()
 RETURNS bigint LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
@@ -192,8 +124,6 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.account_sync_import_legacy(uuid,jsonb) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.account_sync_legacy_trigger() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.get_account_sync_revision() FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.get_account_sync_changes(bigint,integer) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.apply_account_sync_changes(jsonb) FROM PUBLIC, anon;
