@@ -413,3 +413,10 @@
 - [x] app.jsとindex.html埋め込み一致、CSPハッシュを再計算。
 - [ ] Supabaseへpresence_reliability_v1_12_106.sqlを適用。
 - [ ] 実ブラウザで画面移動/バックグラウンド/スリープ/ログアウト/複数タブの動作を確認。
+
+
+## v1.12.107 複数タブpresence競合
+- [x] pagehideでpresence行を削除する処理を撤去し、別タブのpresenceを誤解除しない。
+- [x] ログアウト時は進行中heartbeatの完了後にpresenceを削除する。
+- [x] SQL側の420秒自然失効を維持。
+- [ ] 複数タブで片方のみ閉じた場合の実ブラウザ確認。
