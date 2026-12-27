@@ -671,7 +671,7 @@ async function loadGroupChat(id,options={}){
    if(!options.older&&!groupChatRowsCache.has(id)){await preloadGroupChat(id);if(seq!==groupChatLoadSeq||id!==activeGroupId)return}
    const cached=groupChatRowsCache.get(id)||groupChatPreloadCache.get(id)||[];
    const now=Date.now();
-   let fresh=[];
+   let fresh=[],revisionChanged=false;
    if(!options.older){
     let revision=null;
     try{revision=Number(await sbRpc('get_group_chat_revision',{p_group_id:id}));if(!Number.isSafeInteger(revision)||revision<0)throw new Error('変更番号が不正です')}
@@ -680,6 +680,7 @@ async function loadGroupChat(id,options={}){
     if(revision!==null){
      if(knownRevision===undefined||revision!==knownRevision){
       fresh=await sbApi('group_messages?select=id,sender_id,message,image_path,created_at&group_id=eq.'+id+'&order=created_at.desc&limit=20');
+      revisionChanged=true;
       groupChatRevisionCache.set(id,revision);
      }
     }else{
@@ -692,7 +693,7 @@ async function loadGroupChat(id,options={}){
    if(seq!==groupChatLoadSeq||id!==activeGroupId||!document.getElementById('page-group')?.classList.contains('active'))return;
    let rows;
    if(options.older)rows=cached.slice();
-   else{const map=new Map(cached.map(x=>[x.id,x]));for(const x of fresh||[])map.set(x.id,{...(map.get(x.id)||{}),...x});rows=[...map.values()].sort((x,y)=>Date.parse(x.created_at)-Date.parse(y.created_at)).slice(-500)}
+   else{const map=new Map(cached.map(x=>[x.id,x]));if(revisionChanged){const latestCached=cached.slice(-20),freshIds=new Set((fresh||[]).map(x=>x.id)),oldestFresh=fresh?.length?Date.parse(fresh[fresh.length-1].created_at):Infinity;for(const old of latestCached)if(!freshIds.has(old.id)&&(fresh.length<20||Date.parse(old.created_at)>=oldestFresh))map.delete(old.id)}for(const x of fresh||[])map.set(x.id,{...(map.get(x.id)||{}),...x});rows=[...map.values()].sort((x,y)=>Date.parse(x.created_at)-Date.parse(y.created_at)).slice(-500)}
    groupChatRowsCache.set(id,rows);writeChatCache(onlineUser.id,id,rows).catch(()=>{});
    const [profiles,membership]=await Promise.all([groupProfileCache.has(id)?Promise.resolve(groupProfileCache.get(id)):sbRpc('get_group_member_profiles',{p_group_id:id}),groupChatManageCache.has(id)?Promise.resolve(groupChatManageCache.get(id)):sbApi('group_members?select=role&group_id=eq.'+id+'&user_id=eq.'+onlineUser.id)]);
    if(seq!==groupChatLoadSeq||id!==activeGroupId)return;
