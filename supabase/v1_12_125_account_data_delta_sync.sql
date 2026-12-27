@@ -27,16 +27,6 @@ CREATE INDEX IF NOT EXISTS account_sync_items_revision_idx
 ALTER TABLE public.account_sync_items ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.account_sync_items FROM PUBLIC, anon, authenticated;
 
-CREATE OR REPLACE FUNCTION public.account_sync_assert_owner(p_user_id uuid)
-RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
-BEGIN
-  IF auth.uid() IS NULL OR auth.uid() IS DISTINCT FROM p_user_id THEN
-    RAISE EXCEPTION 'アカウント同期へのアクセス権がありません' USING ERRCODE = '42501';
-  END IF;
-END;
-$$;
-REVOKE ALL ON FUNCTION public.account_sync_assert_owner(uuid) FROM PUBLIC, anon, authenticated;
-
 -- 旧形式 user_data.data を差分テーブルへ取り込む。削除も tombstone として記録する。
 CREATE OR REPLACE FUNCTION public.account_sync_import_legacy(p_user_id uuid, p_data jsonb)
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
@@ -67,7 +57,12 @@ BEGIN
       END LOOP;
     END IF;
     FOR entity_key, new_item IN SELECT key, value FROM jsonb_each(new_map) LOOP
-      incoming_updated := NULLIF(COALESCE(new_item->>'updatedAt',new_item->>'updated_at'),'')::timestamptz;
+      incoming_updated := NULL;
+      BEGIN
+        incoming_updated := NULLIF(COALESCE(new_item->>'updatedAt',new_item->>'updated_at'),'')::timestamptz;
+      EXCEPTION WHEN others THEN
+        incoming_updated := NULL;
+      END;
       SELECT updated_at INTO current_updated FROM public.account_sync_items
         WHERE user_id=p_user_id AND entity_type=kind AND entity_id=entity_key;
       IF FOUND AND (incoming_updated IS NULL OR current_updated>=incoming_updated) THEN
@@ -149,8 +144,6 @@ DECLARE v_deleted boolean;
 DECLARE v_updated timestamptz;
 DECLARE v_revision bigint;
 DECLARE v_applied integer:=0;
-DECLARE current_payload jsonb;
-DECLARE current_deleted boolean;
 DECLARE current_updated timestamptz;
 BEGIN
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'ログインが必要です'; END IF;
@@ -176,7 +169,7 @@ BEGIN
       RAISE EXCEPTION '同期差分の形式が不正です';
     END IF;
     v_updated:=COALESCE(NULLIF(item->>'updated_at','')::timestamptz,now());
-    SELECT payload,deleted,updated_at INTO current_payload,current_deleted,current_updated
+    SELECT updated_at INTO current_updated
       FROM public.account_sync_items
       WHERE user_id=auth.uid() AND entity_type=v_type AND entity_id=v_id;
     IF FOUND AND current_updated>v_updated THEN
