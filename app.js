@@ -629,7 +629,7 @@ function buildAccountSyncChanges(current,baseline){
   for(const id of before.keys())if(!after.has(id))changes.push({entity_type:kind,entity_id:id,payload:null,deleted:true,updated_at:now});
  }
  const beforeJ=baseline?.journals&&typeof baseline.journals==='object'?baseline.journals:{},afterJ=current?.journals&&typeof current.journals==='object'?current.journals:{};
- for(const [id,payload] of Object.entries(afterJ))if(!Object.prototype.hasOwnProperty.call(beforeJ,id)||accountSyncStable(beforeJ[id])!==accountSyncStable(payload))changes.push({entity_type:'journals',entity_id:id,payload,deleted:false,updated_at:now});
+ for(const [id,payload] of Object.entries(afterJ))if(!Object.prototype.hasOwnProperty.call(beforeJ,id)||accountSyncStable(beforeJ[id])!==accountSyncStable(payload))changes.push({entity_type:'journals',entity_id:id,payload:{value:payload},deleted:false,updated_at:now});
  for(const id of Object.keys(beforeJ))if(!Object.prototype.hasOwnProperty.call(afterJ,id))changes.push({entity_type:'journals',entity_id:id,payload:null,deleted:true,updated_at:now});
  if(accountSyncStable(accountSyncSettings(current))!==accountSyncStable(accountSyncSettings(baseline)))changes.push({entity_type:'settings',entity_id:'main',payload:accountSyncSettings(current),deleted:false,updated_at:now});
  return changes;
@@ -648,7 +648,7 @@ function applyAccountSyncChange(target,change,baseline,forceLocal=false){
  if(kind==='journals'){
   const current=target.journals&&typeof target.journals==='object'?target.journals:{},base=baseline?.journals&&typeof baseline.journals==='object'?baseline.journals:{};
   if(accountSyncStable(current[id])!==accountSyncStable(base[id]))return;
-  if(change.deleted)delete current[id];else current[id]=change.payload;
+  if(change.deleted)delete current[id];else current[id]=change.payload?.value;
   target.journals=current;return;
  }
  if(kind==='settings'){
@@ -744,7 +744,7 @@ async function syncAccountCloudData(userId){
      if(change.deleted?!item:!!item&&accountSyncStable(item)===accountSyncStable(change.payload))surviving.push(change);
     }else if(kind==='journals'){
      const exists=Object.prototype.hasOwnProperty.call(merged.journals||{},id);
-     if(change.deleted?!exists:exists&&accountSyncStable(merged.journals[id])===accountSyncStable(change.payload))surviving.push(change);
+     if(change.deleted?!exists:exists&&accountSyncStable(merged.journals[id])===accountSyncStable(change.payload?.value))surviving.push(change);
     }else if(kind==='settings'&&accountSyncStable(accountSyncSettings(merged))===accountSyncStable(change.payload))surviving.push(change);
    }
    if(surviving.length)await pushAccountSyncChanges(userId,surviving);
