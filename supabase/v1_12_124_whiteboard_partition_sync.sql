@@ -185,6 +185,10 @@ BEGIN
   IF NOT public.is_group_member(auth.uid(), p_group_id) THEN
     RAISE EXCEPTION 'グループへのアクセス権がありません';
   END IF;
+
+  -- 同一グループの書き込みを直列化し、容量上限の同時超過を防ぎます。
+  PERFORM pg_advisory_xact_lock(hashtextextended(p_group_id::text, 0));
+
   IF jsonb_typeof(p_partitions) IS DISTINCT FROM 'array' THEN
     RAISE EXCEPTION '区画データは配列で指定してください';
   END IF;
