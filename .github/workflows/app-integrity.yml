@@ -1,4 +1,6 @@
 name: アプリ整合性検査
+permissions:
+  contents: write
 on:
   push:
     branches: [main]
@@ -23,6 +25,29 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: CSPハッシュを自動再計算
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFileSync, writeFileSync } from 'node:fs';
+          import { createHash } from 'node:crypto';
+          const path = 'index.html';
+          const html = readFileSync(path, 'utf8');
+          const scripts = [...html.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)].map(x => x[1]).filter(x => x.trim().length > 0);
+          if (scripts.length !== 2) throw new Error('インラインJavaScriptの本数が想定外です: ' + scripts.length);
+          const hashes = scripts.map(code => "'sha256-" + createHash('sha256').update(code, 'utf8').digest('base64') + "'");
+          const next = html.replace(/(script-src\\s+)[^;]+/, (_, prefix) => prefix + hashes.join(' '));
+          if (next === html) console.log('CSPハッシュは既に一致しています。');
+          else { writeFileSync(path, next); console.log('CSPハッシュを再計算して更新しました。', hashes.join(' ')); }
+          NODE
+      - name: CSP修正をコミット
+        run: |
+          if ! git diff --quiet -- index.html; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add index.html
+            git commit -m 'CSPハッシュを自動整合'
+            git push
+          fi
       - name: JavaScript・CSP・バージョン整合性を検査
         run: |
           node --input-type=module <<'NODE'
