@@ -105,9 +105,9 @@ const body=eventTime(days===0?plan.test_name+"のテスト当日です。落ち�
 const {error:claimError}=await db.from("test_push_reminder_events").insert({user_id:plan.user_id,test_id:plan.test_id,reminder_date:todayJst});
 if(claimError?.code==="23505"){skipped++;continue}
 if(claimError)throw claimError;
-let planFailed=false;
-for(const row of subs){try{await sendWebPush(row.subscription,JSON.stringify({title,body,url:"./",tag:"study-motivate-test-"+plan.test_id+"-"+todayJst}));sent++}catch(e:any){failed++;planFailed=true;if(e?.statusCode===404||e?.statusCode===410)expired.push(row.endpoint)}}
-if(planFailed){const {error:releaseError}=await db.from("test_push_reminder_events").delete().eq("user_id",plan.user_id).eq("test_id",plan.test_id).eq("reminder_date",todayJst);if(releaseError)console.error("test reminder retry marker cleanup",releaseError)}
+let planFailed=false,planSent=0;
+for(const row of subs){try{await sendWebPush(row.subscription,JSON.stringify({title,body,url:"./",tag:"study-motivate-test-"+plan.test_id+"-"+todayJst}));sent++;planSent++}catch(e:any){failed++;planFailed=true;if(e?.statusCode===404||e?.statusCode===410)expired.push(row.endpoint)}}
+if(planFailed&&planSent===0){const {error:releaseError}=await db.from("test_push_reminder_events").delete().eq("user_id",plan.user_id).eq("test_id",plan.test_id).eq("reminder_date",todayJst);if(releaseError)console.error("test reminder retry marker cleanup",releaseError)}
 }
 if(expired.length){const {error}=await db.from("push_subscriptions").delete().in("endpoint",expired);if(error)console.error("expired test reminder cleanup",error)}
 return out({ok:true,scheduled:(plans||[]).length,sent,failed,skipped,removed:expired.length},failed?503:200);
@@ -233,7 +233,7 @@ webpush.setVapidDetails(VAPID_SUBJECT,VAPID_PUBLIC_KEY,VAPID_PRIVATE_KEY);
 let sent=0,failed=0,expired:string[]=[];
 for(const row of subscriptions){try{await sendWebPush(row.subscription,JSON.stringify({title,body,url:"./",tag:"study-motivate-group-action-"+requestId+"-"+stage}));sent++}catch(e:any){failed++;if(e?.statusCode===404||e?.statusCode===410)expired.push(row.endpoint)}}
 if(expired.length)await db.from("push_subscriptions").delete().in("endpoint",expired);
-if(failed>0){const {error:releaseError}=await db.from("group_action_push_events").delete().eq("request_id",requestId).eq("stage",stage);if(releaseError)console.error("group action retry marker cleanup",releaseError)}
+if(failed>0&&sent===0){const {error:releaseError}=await db.from("group_action_push_events").delete().eq("request_id",requestId).eq("stage",stage);if(releaseError)console.error("group action retry marker cleanup",releaseError)}
 return out({ok:true,sent,failed},failed?503:200);
 }
 if(b.action==="timer_event"){const u=await verifyUser(req),event=String(b.event||"");const messages:any={five_minutes:{title:"学習タイマー",body:"設定時間の残り5分です。"},one_minute:{title:"学習タイマー",body:"設定時間の残り1分です。"},complete:{title:"学習タイマー終了",body:"設定した学習時間が終了しました。"},streak_risk:{title:"連続記録を守りましょう",body:"今日はまだ30分の学習に達していません。少しだけでも学習を進めてみましょう。"}};const milestone=event.match(/^milestone_(\d{2,4})$/);if(milestone&&Number(milestone[1])>=30&&Number(milestone[1])<=1440&&Number(milestone[1])%30===0)messages[event]={title:"学習の節目を達成",body:milestone[1]+"分の学習を達成しました。この調子で続けましょう。"};if(!messages[event])return bad("通知イベントが不正です。");const notificationBody=eventTime(messages[event].body,b.occurred_at);if(!VAPID_PUBLIC_KEY||!VAPID_PRIVATE_KEY)return bad("VAPID鍵が未設定です。",503);const {data:rows,error}=await db.from("push_subscriptions").select("endpoint,subscription").eq("user_id",u.id);if(error)throw error;webpush.setVapidDetails(VAPID_SUBJECT,VAPID_PUBLIC_KEY,VAPID_PRIVATE_KEY);let sent=0,failed=0,expired:string[]=[];for(const row of rows||[]){try{await sendWebPush(row.subscription,JSON.stringify({...messages[event],body:notificationBody,url:"./",tag:"study-motivate-timer-"+event+"-"+crypto.randomUUID()}));sent++}catch(e:any){failed++;if(e?.statusCode===404||e?.statusCode===410)expired.push(row.endpoint)}}if(expired.length)await db.from("push_subscriptions").delete().in("endpoint",expired);return out({ok:true,sent,failed,title:messages[event].title,body:notificationBody})}
