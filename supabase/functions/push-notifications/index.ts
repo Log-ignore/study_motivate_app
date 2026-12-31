@@ -93,9 +93,16 @@ const {error:cleanupError}=await db.from("test_push_reminders").delete().lt("tes
 if(cleanupError)throw cleanupError;
 const {data:plans,error}=await db.from("test_push_reminders").select("user_id,test_id,test_name,test_date").gte("test_date",todayJst);
 if(error)throw error;
+const planUserIds=[...new Set((plans||[]).map((x:any)=>x.user_id).filter(Boolean))],activePlanUserIds=new Set<string>();
+for(let i=0;i<planUserIds.length;i+=200){
+ const {data:activeUsers,error:activeError}=await db.from("app_users").select("id").in("id",planUserIds.slice(i,i+200)).eq("is_disabled",false);
+ if(activeError)throw activeError;
+ for(const user of activeUsers||[])activePlanUserIds.add(user.id);
+}
+const activePlans=(plans||[]).filter((plan:any)=>activePlanUserIds.has(plan.user_id));
 webpush.setVapidDetails(VAPID_SUBJECT,VAPID_PUBLIC_KEY,VAPID_PRIVATE_KEY);
 let sent=0,failed=0,skipped=0,expired:string[]=[];
-for(const plan of plans||[]){
+for(const plan of activePlans){
 const {data:subs,error:subError}=await db.from("push_subscriptions").select("endpoint,subscription").eq("user_id",plan.user_id);
 if(subError)throw subError;
 if(!subs?.length){skipped++;continue}
@@ -110,7 +117,7 @@ for(const row of subs){try{await sendWebPush(row.subscription,JSON.stringify({ti
 if(planFailed&&planSent===0){const {error:releaseError}=await db.from("test_push_reminder_events").delete().eq("user_id",plan.user_id).eq("test_id",plan.test_id).eq("reminder_date",todayJst);if(releaseError)console.error("test reminder retry marker cleanup",releaseError)}
 }
 if(expired.length){const {error}=await db.from("push_subscriptions").delete().in("endpoint",expired);if(error)console.error("expired test reminder cleanup",error)}
-return out({ok:true,scheduled:(plans||[]).length,sent,failed,skipped,removed:expired.length},failed?503:200);
+return out({ok:true,scheduled:activePlans.length,sent,failed,skipped:skipped+(plans||[]).length-activePlans.length,removed:expired.length},failed?503:200);
 }
 if(b.action==="admin_report_event"){
 const actor=await verifyUser(req),reportId=String(b.report_id||"");
@@ -213,6 +220,9 @@ if(stage==="created"){
  if(request.recipient_id!==actor.id||request.status==="pending")return bad("通知を送信する権限がありません。",403);
  targetId=request.requester_id;
 }
+const {data:targetUser,error:targetUserError}=await db.from("app_users").select("id").eq("id",targetId).eq("is_disabled",false).maybeSingle();
+if(targetUserError)throw targetUserError;
+if(!targetUser)return out({ok:true,sent:0,skipped:true});
 const [{data:group,error:groupError},{data:profile,error:profileError},{data:subscriptions,error:subscriptionError}]=await Promise.all([
  db.from("study_groups").select("name").eq("id",request.group_id).maybeSingle(),
  db.from("profiles").select("display_name,username").eq("id",actor.id).maybeSingle(),
