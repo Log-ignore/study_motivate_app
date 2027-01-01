@@ -1,3 +1,4 @@
+ # エラーコード分類・DOMException・HTTP 429の回帰検査を含む
 name: アプリ整合性検査
 permissions:
   contents: write
