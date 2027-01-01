@@ -78,6 +78,28 @@ jobs:
           const pushSource = pushStart >= 0 && pushEnd > pushStart ? appJs.slice(pushStart, pushEnd) : '';
           if (!pushSource.includes("attachAppErrorCode(e,'PUSH')") || !/e\\.status=r\\.status/.test(pushSource)) throw new Error('プッシュ通知APIのエラー分類またはHTTPステータス引き継ぎが不正です');
           if (!appJs.includes("domain==='DATA'") || !appJs.includes("attachAppErrorCode(e,'DATA')")) throw new Error('端末内データ保存エラーコードが実装されていません');
+          const helperStart = appJs.indexOf('function attachAppErrorCode(');
+          const helperEnd = appJs.indexOf('function onlineMessage(', helperStart);
+          if (helperStart < 0 || helperEnd <= helperStart) throw new Error('共通エラーコード関数を検出できません');
+          const attachAppErrorCode = new Function(appJs.slice(helperStart, helperEnd) + '; return attachAppErrorCode;')();
+          const codeTests = [
+            [Object.assign(new Error('denied'), { status: 401 }), 'AUTH', 'AUTH-002'],
+            [new TypeError('Failed to fetch'), 'AUTH', 'AUTH-003'],
+            [Object.assign(new Error('denied'), { status: 403 }), 'PUSH', 'PUSH-002'],
+            [Object.assign(new Error('server'), { status: 500 }), 'PUSH', 'PUSH-004'],
+            [new Error('quota'), 'DATA', 'DATA-001'],
+            [new Error('sync'), 'SYNC', 'SYNC-001'],
+            [new Error('timer'), 'TIMER', 'TIMER-001']
+          ];
+          for (const [error, domain, expected] of codeTests) {
+            if (attachAppErrorCode(error, domain).code !== expected) throw new Error('エラーコード分類テスト失敗: ' + domain + ' / ' + expected);
+          }
+          const domError = new Error('quota');
+          Object.defineProperty(domError, 'code', { get: () => 22 });
+          const domCoded = attachAppErrorCode(domError, 'DATA');
+          if (domCoded.code !== 'DATA-001' || domCoded.originalCode !== 22) throw new Error('DOMException等の数値code保持テストに失敗');
+          const alreadyCoded = Object.assign(new Error('coded'), { code: 'AUTH-003' });
+          if (attachAppErrorCode(alreadyCoded, 'APP') !== alreadyCoded) throw new Error('既存の固定エラーコードを維持できません');
           
           try { new Function(appJs); } catch (e) { throw new Error('app.jsの構文エラー: ' + e.message); }
           try { new Function(sw); } catch (e) { throw new Error('sw.jsの構文エラー: ' + e.message); }
