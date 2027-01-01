@@ -424,7 +424,7 @@ $('timerConfirmSave').onclick=()=>{if(!timerStateReady||updateInProgress)return;
 function attachAppErrorCode(error,domain='APP'){
  const source=error instanceof Error?error:new Error(String(error??'不明なエラー'));
  const existingCode=source.code;
- if(typeof existingCode==='string'&&/^(?:AUTH|SYNC|DB|PUSH|TIMER|DATA|APP)-\\d{3}$/.test(existingCode))return source;
+ if(typeof existingCode==='string'&&/^(?:AUTH|SYNC|DB|PUSH|TIMER|DATA|APP)-[0-9]{3}$/.test(existingCode))return source;
  const e=new Error(String(source.message||'不明なエラー'));
  e.name=source.name||'Error';e.cause=source;if(source.stack)e.stack=source.stack;
  const status=Number(source.status||source.statusCode||0),network=source instanceof TypeError||/failed to fetch|networkerror|load failed|通信に失敗/i.test(String(source.message||''));
