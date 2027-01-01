@@ -1,12 +1,11 @@
 {
-  "version": "1.12.140",
+  "version": "1.12.141",
   "maintenance": false,
-  "message": "認証・通知・端末保存のエラーコード分類を修正しました。",
+  "message": "ブラウザ標準例外のエラーコード衝突を修正しました。",
   "release_notes": [
-    "ログイン・認証APIの失敗をAUTH系、プッシュ通知APIの失敗をPUSH系として正しく分類。",
-    "プッシュ通知APIのHTTPステータスを判定し、認証拒否・通信失敗・サーバーエラーを区別。",
-    "端末内の学習データ保存失敗にDATA-001を追加。"
+    "ブラウザ標準例外やサーバー由来のコードをアプリの固定エラーコードと誤認しないよう修正。",
+    "元の例外情報を保持しながら、AUTH・PUSH・DATAなどの分類コードを安定して付与。"
   ],
   "push_release_version": "",
-  "release_notice_version": "1.12.140"
+  "release_notice_version": "1.12.141"
 }
