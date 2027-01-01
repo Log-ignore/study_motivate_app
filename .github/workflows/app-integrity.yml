@@ -87,6 +87,9 @@ jobs:
             [new TypeError('Failed to fetch'), 'AUTH', 'AUTH-003'],
             [Object.assign(new Error('denied'), { status: 403 }), 'PUSH', 'PUSH-002'],
             [Object.assign(new Error('server'), { status: 500 }), 'PUSH', 'PUSH-004'],
+            [Object.assign(new Error('limited'), { status: 429 }), 'AUTH', 'AUTH-005'],
+            [Object.assign(new Error('limited'), { status: 429 }), 'DB', 'DB-005'],
+            [Object.assign(new Error('limited'), { status: 429 }), 'PUSH', 'PUSH-005'],
             [new Error('quota'), 'DATA', 'DATA-001'],
             [new Error('sync'), 'SYNC', 'SYNC-001'],
             [new Error('timer'), 'TIMER', 'TIMER-001']
