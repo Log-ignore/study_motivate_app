@@ -68,6 +68,16 @@ jobs:
           const csp = html.match(/Content-Security-Policy" content="([^"]+)/)?.[1] || '';
           const inlineScripts = scripts.filter(code => code.trim().length > 0);
           if (inlineScripts.length !== 2) throw new Error('インラインJavaScriptの本数が想定外です: ' + inlineScripts.length);
+          if (inlineScripts[1] !== appJs) throw new Error('index.html内アプリ本体とapp.jsが一致しません');
+          const authStart = appJs.indexOf('async function authApi(');
+          const authEnd = appJs.indexOf('async function adminApi(', authStart);
+          const authSource = authStart >= 0 && authEnd > authStart ? appJs.slice(authStart, authEnd) : '';
+          if (!authSource.includes("attachAppErrorCode(e,'AUTH')")) throw new Error('認証APIのエラー分類がAUTH系ではありません');
+          const pushStart = appJs.indexOf('async function pushApi(');
+          const pushEnd = appJs.indexOf('function pushKeyBytes(', pushStart);
+          const pushSource = pushStart >= 0 && pushEnd > pushStart ? appJs.slice(pushStart, pushEnd) : '';
+          if (!pushSource.includes("attachAppErrorCode(e,'PUSH')") || !/e\\.status=r\\.status/.test(pushSource)) throw new Error('プッシュ通知APIのエラー分類またはHTTPステータス引き継ぎが不正です');
+          if (!appJs.includes("domain==='DATA'") || !appJs.includes("attachAppErrorCode(e,'DATA')")) throw new Error('端末内データ保存エラーコードが実装されていません');
           
           try { new Function(appJs); } catch (e) { throw new Error('app.jsの構文エラー: ' + e.message); }
           try { new Function(sw); } catch (e) { throw new Error('sw.jsの構文エラー: ' + e.message); }
