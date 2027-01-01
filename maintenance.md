@@ -1,3 +1,11 @@
+## v1.12.141 定期監査・ブラウザ例外コード衝突修正（2027-01-01）
+- DOMException等が持つ数値codeを固定エラーコードと誤認し、DATA-001などを付与できない可能性を修正。
+- 元の例外オブジェクトは変更せず、cause・name・stack・元codeを保持した例外へ分類コードを付与。
+- 回帰テスト：数値codeを持つ例外、既存の固定コード、AUTH 401/403・通信失敗・その他、PUSH 401/403・通信失敗・5xx、DATA・SYNC・TIMERを確認。
+- app.jsとindex.html内アプリ本体の一致、HTML・JavaScript・Service Worker・app-status.jsonのバージョン整合を確認。
+- CSP SHA-256はスクリプト本文から再計算する。実ブラウザ・実Supabase・実Pushの動作は未確認。
+- Supabase SQL・Edge Function変更なし。自動更新お知らせを追加し、プッシュ通知による更新告知は行わない。
+
 ## v1.12.140 定期監査・エラーコード分類修正（2027-01-01）
 - 認証APIの例外分類がPUSH系になっていた誤りを修正し、AUTH系へ統一。
 - プッシュ通知APIの例外分類がAUTH系になっていた誤りを修正し、PUSH系へ統一。HTTPエラー時のstatusを例外へ引き継ぐ。
