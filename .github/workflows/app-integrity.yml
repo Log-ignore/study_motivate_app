@@ -77,6 +77,7 @@ jobs:
           const pushStart = appJs.indexOf('async function pushApi(');
           const pushEnd = appJs.indexOf('function pushKeyBytes(', pushStart);
           const pushSource = pushStart >= 0 && pushEnd > pushStart ? appJs.slice(pushStart, pushEnd) : '';
+          // pushApiがHTTP statusを例外へ引き継ぐことを確認
           if (!pushSource.includes("attachAppErrorCode(e,'PUSH')") || !/e\.status=r\.status/.test(pushSource)) throw new Error('プッシュ通知APIのエラー分類またはHTTPステータス引き継ぎが不正です');
           if (!appJs.includes("domain==='DATA'") || !appJs.includes("attachAppErrorCode(e,'DATA')")) throw new Error('端末内データ保存エラーコードが実装されていません');
           const helperStart = appJs.indexOf('function attachAppErrorCode(');
